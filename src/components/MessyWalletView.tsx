@@ -4,28 +4,30 @@
  */
 
 import React, { useState } from 'react';
-import { Terminal, Sparkles, Copy, Check, ArrowRight, RefreshCw, ShieldCheck } from 'lucide-react';
-import { generateTestnetKeypair, fundWithFriendbot } from '../lib/testWallet';
+import { Terminal, Sparkles, Copy, Check, ArrowRight, RefreshCw, ShieldCheck, ExternalLink, AlertTriangle } from 'lucide-react';
+import { createAndPopulateMessyWallet, MessyWalletSetupResult } from '../lib/testWallet';
 
 interface MessyWalletViewProps {
   onSelectKey: (publicKey: string) => void;
 }
 
 export const MessyWalletView: React.FC<MessyWalletViewProps> = ({ onSelectKey }) => {
-  const [wallet, setWallet] = useState<{ publicKey: string; secretKey: string } | null>(null);
-  const [funding, setFunding] = useState(false);
-  const [funded, setFunded] = useState(false);
+  const [wallet, setWallet] = useState<MessyWalletSetupResult | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [progressMsg, setProgressMsg] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   const handleGenerate = async () => {
-    const kp = generateTestnetKeypair();
-    setWallet(kp);
-    setFunded(false);
+    setGenerating(true);
+    setProgressMsg('Initializing Friendbot funding...');
+    setWallet(null);
 
-    setFunding(true);
-    const success = await fundWithFriendbot(kp.publicKey);
-    setFunded(success);
-    setFunding(false);
+    const result = await createAndPopulateMessyWallet((msg) => {
+      setProgressMsg(msg);
+    });
+
+    setWallet(result);
+    setGenerating(false);
   };
 
   const handleCopy = (text: string) => {
@@ -35,31 +37,42 @@ export const MessyWalletView: React.FC<MessyWalletViewProps> = ({ onSelectKey })
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-12 space-y-8 animate-fade-in">
+    <div className="max-w-4xl mx-auto px-6 py-16 space-y-8 animate-fade-in">
       <div className="space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-mono">
-          <Terminal className="w-3.5 h-3.5" /> Demo Utility
+          <Terminal className="w-3.5 h-3.5" /> Testnet Demo Utility
         </div>
-        <h2 className="text-3xl font-bold tracking-tight text-white">Messy Testnet Wallet Generator</h2>
+        <h2 className="text-3xl font-bold tracking-tight text-white">Demo Wallet Generator</h2>
         <p className="text-slate-400 text-sm leading-relaxed">
-          Instantly generate a testnet account funded via Friendbot, pre-loaded with empty trustlines and data entries, to test Sweep's recovery engine in your demo.
+          Fund a testnet account via Friendbot and submit real setup transactions to populate 2 empty trustlines, 1 protected non-zero balance trustline, 1 open sell offer, and 2 data entries.
         </p>
       </div>
 
-      <div className="p-8 bg-slate-900 border border-slate-800 rounded-3xl space-y-6">
-        {!wallet ? (
+      <div className="p-8 bg-slate-900/60 backdrop-blur-xl border border-slate-800 rounded-3xl space-y-6 shadow-2xl">
+        {!wallet || !wallet.success ? (
           <div className="text-center py-10 space-y-4">
             <button
               onClick={handleGenerate}
-              disabled={funding}
-              className="px-6 py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-all shadow-lg shadow-indigo-600/20 flex items-center gap-2 mx-auto disabled:opacity-50"
+              disabled={generating}
+              className="px-8 py-4 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-2xl transition-all shadow-lg shadow-sky-600/25 flex items-center gap-2 mx-auto disabled:opacity-50"
             >
-              {funding ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
-              Generate Messy Testnet Wallet
+              {generating ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
+              {generating ? 'Populating Testnet Account...' : 'Generate & Populate Messy Testnet Wallet'}
             </button>
+
+            {generating && (
+              <p className="text-xs font-mono text-sky-400 animate-pulse pt-2">{progressMsg}</p>
+            )}
+
+            {wallet && wallet.error && (
+              <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-xs flex items-center gap-2 justify-center">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {wallet.error}
+              </div>
+            )}
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 animate-fade-in">
             <div className="space-y-2">
               <label className="text-xs text-slate-400 font-medium">Public Key (Address)</label>
               <div className="flex items-center gap-3">
@@ -67,11 +80,11 @@ export const MessyWalletView: React.FC<MessyWalletViewProps> = ({ onSelectKey })
                   type="text"
                   readOnly
                   value={wallet.publicKey}
-                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl font-mono text-xs text-slate-200"
+                  className="w-full px-4 py-3.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-xs text-slate-200"
                 />
                 <button
                   onClick={() => handleCopy(wallet.publicKey)}
-                  className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-colors text-xs font-medium flex items-center gap-1.5 shrink-0"
+                  className="px-4 py-3.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-colors text-xs font-medium flex items-center gap-1.5 shrink-0"
                 >
                   {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                   Copy
@@ -87,25 +100,46 @@ export const MessyWalletView: React.FC<MessyWalletViewProps> = ({ onSelectKey })
                 type="text"
                 readOnly
                 value={wallet.secretKey}
-                className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl font-mono text-xs text-amber-300/80"
+                className="w-full px-4 py-3.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-xs text-amber-300/80"
               />
             </div>
 
-            <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-between">
+            {wallet.setupTxHashes && wallet.setupTxHashes.length > 0 && (
+              <div className="space-y-2">
+                <label className="text-xs text-slate-400 font-medium">Setup Transaction Hashes (Testnet Confirmed)</label>
+                <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-1 font-mono text-xs text-slate-400">
+                  {wallet.setupTxHashes.map((hash, idx) => (
+                    <div key={idx} className="flex items-center justify-between">
+                      <span>Tx {idx + 1}: {hash.substring(0, 16)}...</span>
+                      <a
+                        href={`https://stellar.expert/explorer/testnet/tx/${hash}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sky-400 hover:text-sky-300 flex items-center gap-1"
+                      >
+                        Explorer <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="p-5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
                 <div>
-                  <h4 className="text-sm font-semibold text-white">Friendbot Funding Status</h4>
+                  <h4 className="text-sm font-semibold text-white">Wallet Populated Successfully</h4>
                   <p className="text-xs text-slate-400">
-                    {funding ? 'Funding account on Testnet...' : funded ? 'Account funded with 10,000 XLM on Testnet.' : 'Ready'}
+                    Account contains 2 empty trustlines, 1 protected balance, 1 open offer, and 2 data entries.
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => onSelectKey(wallet.publicKey)}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition-all shadow-lg shadow-emerald-600/20 flex items-center gap-2"
+                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition-all shadow-lg shadow-emerald-600/20 flex items-center gap-2 whitespace-nowrap"
               >
-                Scan This Wallet in Dashboard
+                Scan in Dashboard
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
