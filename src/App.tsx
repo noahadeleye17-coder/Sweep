@@ -62,9 +62,6 @@ export default function App() {
         {activeTab === 'safety-tests' && <SafetyTestsView />}
       </main>
 
-      <footer className="py-8 border-t border-slate-900 text-center text-xs text-slate-500">
-        Sweep — Built for Stellar Hacks: Full Orbit (Deadline 29 Dec 2026). Solo entry.
-      </footer>
     </div>
   );
 }

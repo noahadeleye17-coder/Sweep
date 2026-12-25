@@ -65,9 +65,25 @@ export const MessyWalletView: React.FC<MessyWalletViewProps> = ({ onSelectKey })
             )}
 
             {wallet && wallet.error && (
-              <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-xs flex items-center gap-2 justify-center">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                {wallet.error}
+              <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-xs text-left space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="font-semibold">
+                      Failed step: {wallet.failedStep || 'Unknown step'}
+                      {wallet.horizonStatus ? ` (HTTP ${wallet.horizonStatus})` : ''}
+                    </div>
+                    <div>{wallet.error}</div>
+                    {wallet.resultCodes && (
+                      <div className="font-mono text-red-300 pt-1 space-y-0.5 break-all">
+                        <div>result_codes.transaction: {wallet.resultCodes.transaction ?? 'n/a'}</div>
+                        <div>
+                          result_codes.operations: [{wallet.resultCodes.operations?.join(', ') ?? ''}]
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
           </div>
