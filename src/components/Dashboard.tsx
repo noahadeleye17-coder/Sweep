@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Search, Shield, AlertTriangle, CheckCircle, ArrowRight, Sparkles, 
   Trash2, Lock, RefreshCw, ExternalLink, HelpCircle, Check, X, Zap, ArrowDown, Cpu, Key, Eye 
 } from 'lucide-react';
 import { AccountScanResult, SweepItem, scanStellarAccount, buildSweepXdr } from '../lib/stellar';
-import { classifySubentriesWithAI } from '../lib/aiAgent';
+import { classifySubentriesWithAI, AIClassificationResult } from '../lib/aiAgent';
 import { connectFreighterWallet, signWithFreighter } from '../lib/wallet';
 
 interface DashboardProps {
@@ -22,16 +22,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
   const [inputKey, setInputKey] = useState(publicKey || '');
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<AccountScanResult | null>(null);
-  const [aiClassifications, setAiClassifications] = useState<Map<string, { recommendation: 'REMOVE' | 'KEEP' | 'ASK_ME'; confidence: number; reason: string }>>(new Map());
+  const [aiClassifications, setAiClassifications] = useState<Map<string, AIClassificationResult>>(new Map());
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [txXdr, setTxXdr] = useState<string | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [hasScannedOnce, setHasScannedOnce] = useState(false);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   // Interactive demo state for the signature visual
   const [demoCleaned, setDemoCleaned] = useState(false);
+
+  useEffect(() => {
+    if (scanResult && !scanning && resultsRef.current) {
+      resultsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [scanResult, scanning]);
 
   const handleScan = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -42,12 +50,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
     }
 
     setScanning(true);
+    setHasScannedOnce(true);
     setErrorMsg(null);
     setSuccessMsg(null);
+    setScanResult(null);
+    setAiClassifications(new Map());
+    setSelectedItemIds(new Set());
 
     try {
       const result = await scanStellarAccount(targetKey, network);
-      setScanResult(result);
       onSetPublicKey(targetKey);
 
       const defaultSelected = new Set<string>();
@@ -60,6 +71,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
 
       const classifications = await classifySubentriesWithAI(result.items);
       setAiClassifications(classifications);
+      setScanResult(result);
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to scan Stellar account.');
       setScanResult(null);
@@ -188,7 +200,116 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
           </div>
         )}
 
+        {scanning && (
+          <div className="max-w-3xl mx-auto p-5 bg-sky-500/10 border border-sky-500/20 rounded-2xl text-sky-300 text-sm flex items-center justify-center gap-2">
+            <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+            Scanning account on Horizon and analyzing subentries...
+          </div>
+        )}
+
+        {scanResult && !scanning && (
+          <div ref={resultsRef} className="max-w-4xl mx-auto pt-2 space-y-4 text-left scroll-mt-24 animate-fade-in">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-3xl">
+              <p className="text-sm text-slate-300">
+                <span className="font-semibold text-white">{scanResult.items.length} {scanResult.items.length === 1 ? 'item' : 'items'} found</span>
+                <span className="mx-2 text-slate-600">·</span>
+                <span className="font-mono text-sky-400">+{totalRecoverableXlm.toFixed(2)} XLM recoverable</span>
+              </p>
+              <button
+                onClick={handlePrepareSweep}
+                disabled={selectedItemIds.size === 0}
+                className="px-8 py-4 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-2xl transition-all shadow-lg shadow-sky-600/25 flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+              >
+                Sweep Selected Items ({selectedItemIds.size})
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {scanResult.items.length === 0 ? (
+              <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-3xl text-sm text-slate-300 text-center">
+                No trustlines, offers, data entries, or claimable balances were found for this account. Nothing to sweep.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4">
+                {scanResult.items.map((item) => {
+                  const ai = aiClassifications.get(item.id);
+                  const isSelected = selectedItemIds.has(item.id);
+
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => item.isEligible && toggleSelectItem(item.id)}
+                      className={`p-6 rounded-3xl border transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-6 backdrop-blur-md ${
+                        !item.isEligible
+                          ? 'bg-slate-900/30 border-slate-800/40 opacity-50 cursor-not-allowed'
+                          : isSelected
+                          ? 'bg-slate-900/90 border-sky-500/50 shadow-xl'
+                          : 'bg-slate-900/70 border-slate-800 hover:border-slate-700 cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-start gap-4">
+                        <div className="pt-1">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            disabled={!item.isEligible}
+                            onChange={() => {}}
+                            className="w-5 h-5 rounded-lg border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500 cursor-pointer"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <span className="font-bold text-white text-base">{item.title}</span>
+                            <span className="text-[11px] px-2.5 py-0.5 rounded-md bg-slate-800 font-mono text-slate-300 border border-slate-700">
+                              {item.type}
+                            </span>
+                            {ai && (
+                              <span className={`text-[11px] px-2.5 py-0.5 rounded-md font-mono font-semibold ${
+                                ai.source === 'GEMINI'
+                                  ? ai.recommendation === 'REMOVE'
+                                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                    : ai.recommendation === 'KEEP'
+                                    ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
+                                    : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                                  : 'bg-slate-800 text-slate-300 border border-slate-700'
+                              }`}>
+                                {ai.source === 'GEMINI' ? 'Gemini AI' : 'Rule-based fallback'}: {ai.recommendation}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-400 font-mono">{item.subtitle}</p>
+                          {ai && (
+                            <p className="text-xs text-slate-300 italic pt-1">
+                              "{ai.reason}"
+                              {ai.source === 'FALLBACK' && ai.fallbackReason && (
+                                <span className="not-italic text-slate-500"> — fallback reason: {ai.fallbackReason}</span>
+                              )}
+                            </p>
+                          )}
+                          {!item.isEligible && (
+                            <p className="text-xs text-red-400 font-medium pt-1 flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5" /> {item.ineligibilityReason}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-base font-bold font-mono text-amber-400 tabular-nums">
+                          +{item.xlmLocked} XLM
+                        </div>
+                        <span className="text-[11px] text-slate-500">Reserved</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Signature Visual: Locked XLM blocks that lift and clear */}
+        {!hasScannedOnce && (
         <div className="pt-12 max-w-3xl mx-auto">
           <div className="p-6 bg-slate-900/60 backdrop-blur-xl border border-slate-800 rounded-3xl space-y-4 shadow-2xl">
             <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
@@ -232,120 +353,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
             </div>
           </div>
         </div>
+        )}
       </section>
 
-      {/* LIVE SCAN RESULTS (IF SCANNED) */}
-      {scanResult && (
-        <section className="max-w-7xl mx-auto px-6 lg:px-12 space-y-8 animate-fade-in">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <div className="p-6 bg-slate-900/70 backdrop-blur-md border border-slate-800 rounded-3xl space-y-2">
-              <span className="text-xs text-slate-400 font-medium">Native Balance</span>
-              <div className="text-3xl font-bold font-mono text-white tabular-nums">
-                {parseFloat(scanResult.nativeBalance).toFixed(2)} <span className="text-sm font-normal text-sky-400">XLM</span>
-              </div>
-            </div>
-            <div className="p-6 bg-slate-900/70 backdrop-blur-md border border-slate-800 rounded-3xl space-y-2">
-              <span className="text-xs text-slate-400 font-medium">Active Subentries</span>
-              <div className="text-3xl font-bold font-mono text-white tabular-nums">
-                {scanResult.subentryCount} <span className="text-xs font-normal text-slate-400">/ 1,000 max</span>
-              </div>
-            </div>
-            <div className="p-6 bg-slate-900/70 backdrop-blur-md border border-slate-800 rounded-3xl space-y-2">
-              <span className="text-xs text-slate-400 font-medium">Locked Reserves</span>
-              <div className="text-3xl font-bold font-mono text-amber-400 tabular-nums">
-                {scanResult.totalLockedBySubentries.toFixed(2)} <span className="text-sm font-normal text-slate-400">XLM</span>
-              </div>
-            </div>
-            <div className="p-6 bg-gradient-to-br from-slate-900/90 to-sky-950/30 backdrop-blur-md border border-sky-500/30 rounded-3xl space-y-2">
-              <span className="text-xs text-sky-400 font-medium">Selected Recoverable</span>
-              <div className="text-3xl font-bold font-mono text-sky-400 tabular-nums">
-                +{totalRecoverableXlm.toFixed(2)} <span className="text-sm font-normal text-slate-300">XLM</span>
-              </div>
-            </div>
-          </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between bg-slate-900/80 backdrop-blur-md border border-slate-800 p-8 rounded-3xl gap-4">
-            <div>
-              <h3 className="text-xl font-bold text-white">Scan Items ({scanResult.items.length} found)</h3>
-              <p className="text-xs text-slate-400">Select items below to prune in a single atomic transaction.</p>
-            </div>
-            <button
-              onClick={handlePrepareSweep}
-              disabled={selectedItemIds.size === 0}
-              className="px-8 py-4 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-2xl transition-all shadow-lg shadow-sky-600/25 flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
-            >
-              Sweep Selected Items ({selectedItemIds.size})
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4">
-            {scanResult.items.map((item) => {
-              const ai = aiClassifications.get(item.id);
-              const isSelected = selectedItemIds.has(item.id);
-
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => item.isEligible && toggleSelectItem(item.id)}
-                  className={`p-6 rounded-3xl border transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-6 backdrop-blur-md ${
-                    !item.isEligible
-                      ? 'bg-slate-900/30 border-slate-800/40 opacity-50 cursor-not-allowed'
-                      : isSelected
-                      ? 'bg-slate-900/90 border-sky-500/50 shadow-xl'
-                      : 'bg-slate-900/70 border-slate-800 hover:border-slate-700 cursor-pointer'
-                  }`}
-                >
-                  <div className="flex items-start gap-4">
-                    <div className="pt-1">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        disabled={!item.isEligible}
-                        onChange={() => {}}
-                        className="w-5 h-5 rounded-lg border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500 cursor-pointer"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <span className="font-bold text-white text-base">{item.title}</span>
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-md bg-slate-800 font-mono text-slate-300 border border-slate-700">
-                          {item.type}
-                        </span>
-                        {ai && (
-                          <span className={`text-[11px] px-2.5 py-0.5 rounded-md font-mono font-semibold ${
-                            ai.recommendation === 'REMOVE' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
-                            ai.recommendation === 'KEEP' ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20' :
-                            'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                          }`}>
-                            AI: {ai.recommendation}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-400 font-mono">{item.subtitle}</p>
-                      {ai && <p className="text-xs text-slate-300 italic pt-1">"{ai.reason}"</p>}
-                      {!item.isEligible && (
-                        <p className="text-xs text-red-400 font-medium pt-1 flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" /> {item.ineligibilityReason}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <div className="text-base font-bold font-mono text-amber-400 tabular-nums">
-                      +{item.xlmLocked} XLM
-                    </div>
-                    <span className="text-[11px] text-slate-500">Reserved</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* 2. EXAMPLE CLEANUP (DEMO) */}
       <section className="max-w-7xl mx-auto px-6 lg:px-12">
         <div className="p-8 lg:p-12 bg-slate-900/40 backdrop-blur-xl border border-slate-800 rounded-3xl space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-mono border border-amber-500/20">

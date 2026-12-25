@@ -114,8 +114,11 @@ export async function scanStellarAccount(publicKey: string, network: 'TESTNET' |
     }
 
     // 4. Fetch data entries
-    if (account.data && typeof account.data === 'object') {
-      const dataKeys = Object.keys(account.data);
+    // Horizon's account resource exposes data entries via the SDK as `data_attr`
+    // (the raw response field is `data`). Support both shapes.
+    const dataEntries = (account as any).data_attr ?? (account as any).data;
+    if (dataEntries && typeof dataEntries === 'object') {
+      const dataKeys = Object.keys(dataEntries);
       for (const key of dataKeys) {
         items.push({
           id: `data-${key}`,
