@@ -151,7 +151,7 @@ export async function createAndPopulateMessyWallet(onProgress?: (msg: string) =>
       .addOperation(
         Operation.manageData({
           name: 'ProjectScope',
-          value: 'FullOrbitHackathon',
+          value: 'WalletCleanupDemo',
         })
       )
       .setTimeout(30);

@@ -4,8 +4,17 @@
  */
 
 import React, { useState } from 'react';
-import { ShieldCheck, CheckCircle2, XCircle, RefreshCw, Lock, Play } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 import { runSafetyTests, SafetyTestResult } from '../lib/safetyTests';
+import { Button } from './ui/button';
+import { PageHero } from './PageHero';
+import { WaveTransition, Clouds } from './Decor';
+
+const COVERS = [
+  'Balance protection',
+  'Key handling',
+  'Removal rules',
+];
 
 export const SafetyTestsView: React.FC = () => {
   const [running, setRunning] = useState(false);
@@ -18,59 +27,165 @@ export const SafetyTestsView: React.FC = () => {
     setRunning(false);
   };
 
+  const passedCount = results?.filter((r) => r.passed).length ?? 0;
+  const allPassed = !!results && passedCount === results.length;
+
   return (
-    <div className="max-w-4xl mx-auto px-6 py-16 space-y-8 animate-fade-in">
-      <div className="space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
-          <ShieldCheck className="w-3.5 h-3.5" /> Security & Invariants
-        </div>
-        <h2 className="text-3xl font-bold tracking-tight text-white">Safety Rule Verification Suite</h2>
-        <p className="text-slate-400 text-sm leading-relaxed">
-          Verify non-negotiable safety rules: zero-balance trustline protection, secret key non-storage, and deterministic operation boundaries.
-        </p>
-      </div>
+    <div className="bg-white text-ink">
+      <PageHero
+        title="Safety checks"
+        description="Run the built-in checks for balance protection, key handling, and removal rules."
+      />
 
-      <div className="p-8 bg-slate-900/60 backdrop-blur-xl border border-slate-800 rounded-3xl space-y-6 shadow-2xl">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <h3 className="text-lg font-bold text-white">Automated Safety Test Runner</h3>
-            <p className="text-xs text-slate-400">Run unit validations against core protocol safety constraints.</p>
-          </div>
-          <button
-            onClick={handleRunTests}
-            disabled={running}
-            className="px-6 py-3 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-xl transition-all shadow-lg shadow-sky-600/25 flex items-center gap-2 disabled:opacity-50"
-          >
-            {running ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-            Run Safety Audits
-          </button>
-        </div>
+      <WaveTransition from="#7CC4F0" to="#E3F2FC" />
 
-        {results && (
-          <div className="space-y-4 pt-4 border-t border-slate-800 animate-fade-in">
-            {results.map((r, idx) => (
-              <div key={idx} className="p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex items-start gap-4">
-                <div className="pt-0.5">
-                  {r.passed ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                  ) : (
-                    <XCircle className="w-5 h-5 text-red-400" />
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                    {r.testName}
-                    <span className={`text-[11px] px-2 py-0.5 rounded font-mono ${r.passed ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
-                      {r.passed ? 'PASSED' : 'FAILED'}
-                    </span>
-                  </h4>
-                  <p className="text-xs text-slate-400">{r.message}</p>
+      <section className="relative overflow-hidden bg-sky-pale">
+        <Clouds variant="light" className="opacity-70" />
+        <div className="relative mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+          <div className="rounded-[2rem] bg-white p-5 shadow-[0_24px_60px_-40px_rgba(11,79,138,0.4)] sm:p-8 lg:p-10">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-medium tracking-tight sm:text-2xl">
+                  Automated checks
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                  Each check runs against the safety rules in the app.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={handleRunTests}
+                disabled={running}
+                className="max-sm:w-full"
+              >
+                {running ? (
+                  <>
+                    <RefreshCw className="size-4 animate-spin" />
+                    Running…
+                  </>
+                ) : results ? (
+                  'Run checks again'
+                ) : (
+                  'Run checks'
+                )}
+              </Button>
+            </div>
+
+            {!results && !running && (
+              <div className="mt-7 rounded-2xl border border-line bg-mist p-5 sm:p-6">
+                <span className="flex size-10 items-center justify-center rounded-full bg-sky-wash text-sky-deep">
+                  <ShieldCheck className="size-5" aria-hidden="true" />
+                </span>
+                <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">
+                  Nothing has run yet. The checks cover:
+                </p>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {COVERS.map((item) => (
+                    <li
+                      key={item}
+                      className="rounded-full border border-line bg-white px-3 py-1.5 text-sm text-ink"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {running && (
+              <div
+                className="mt-7 rounded-2xl border border-sky-light/50 bg-sky-wash p-4 sm:p-5"
+                role="status"
+              >
+                <p className="flex items-center gap-2 text-sm font-medium text-sky-deep">
+                  <RefreshCw className="size-4 animate-spin" />
+                  Running the safety checks…
+                </p>
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white">
+                  <div className="progress-slide h-full w-1/3 rounded-full bg-sky-deep" />
                 </div>
               </div>
-            ))}
+            )}
+
+            {results && !running && (
+              <div className="mt-7">
+                <div
+                  role="status"
+                  className={`flex items-start gap-3 rounded-2xl border p-4 sm:p-5 ${
+                    allPassed
+                      ? 'border-good/20 bg-[#eefaf4]'
+                      : 'border-warn/25 bg-sun-soft'
+                  }`}
+                >
+                  {allPassed ? (
+                    <CheckCircle2
+                      className="mt-0.5 size-5 shrink-0 text-good"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <AlertTriangle
+                      className="mt-0.5 size-5 shrink-0 text-warn"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <p className="text-base font-medium text-ink">
+                      {allPassed
+                        ? `${passedCount} of ${results.length} checks passed`
+                        : `${passedCount} of ${results.length} checks passed — review the failed checks`}
+                    </p>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                      {allPassed
+                        ? 'The core safety rules held: funded entries stay, secret keys stay out, and removal stays scoped.'
+                        : 'A failed check means a rule did not hold in this run. Read the note below before sweeping.'}
+                    </p>
+                  </div>
+                </div>
+
+                <ul className="mt-5 space-y-2.5">
+                  {results.map((r, idx) => (
+                    <li
+                      key={idx}
+                      className={`flex items-start gap-3 rounded-2xl border p-4 sm:p-5 ${
+                        r.passed
+                          ? 'border-line bg-mist/60'
+                          : 'border-warn/25 bg-sun-soft'
+                      }`}
+                    >
+                      {r.passed ? (
+                        <CheckCircle2
+                          className="mt-0.5 size-5 shrink-0 text-good"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <XCircle
+                          className="mt-0.5 size-5 shrink-0 text-warn"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-medium text-ink">
+                          {r.testName}{' '}
+                          <span
+                            className={`text-sm font-normal ${
+                              r.passed ? 'text-good' : 'text-warn'
+                            }`}
+                          >
+                            {r.passed ? 'Passed' : 'Failed'}
+                          </span>
+                        </p>
+                        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                          {r.message}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      </section>
     </div>
   );
 };

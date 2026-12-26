@@ -1,13 +1,193 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+@import "tw-animate-css";
+
+@theme {
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --color-ink: #0c1b2a;
+  --color-navy: #0c1b2a;
+  --color-ink-soft: #44576b;
+  --color-ink-faint: #708293;
+  --color-line: #dde5ec;
+  --color-paper: #ffffff;
+  --color-mist: #f5f9fc;
+  --color-sky-deep: #0b4f8a;
+  --color-sky-mid: #3f92cc;
+  --color-sky-light: #7cc4f0;
+  --color-sky-wash: #e8f4fc;
+  --color-sky-pale: #e3f2fc;
+  --color-sun: #f4b860;
+  --color-sun-soft: #fff1dc;
+  --color-mint: #8fe0c0;
+  --color-good: #1e6b49;
+  --color-warn: #9a5b08;
+  --color-danger: #b42318;
+}
+
+@theme inline {
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-paper);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-paper);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-sky-deep);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-mist);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-mist);
+  --color-muted-foreground: var(--color-ink-soft);
+  --color-accent: var(--color-sky-wash);
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: #b42318;
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-sky-deep);
+}
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-image: 
-      radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
-      radial-gradient(circle at 85% 85%, rgba(99, 102, 241, 0.08) 0%, transparent 40%);
-    background-attachment: fixed;
+    @apply bg-paper text-ink antialiased;
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: #cfe8fa;
+    color: #0c1b2a;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sky-deep);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes cloud-drift-a {
+  0% {
+    transform: translate3d(-5%, 0, 0);
+  }
+  100% {
+    transform: translate3d(5%, 0, 0);
+  }
+}
+
+@keyframes cloud-drift-b {
+  0% {
+    transform: translate3d(4%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-4%, 0, 0);
+  }
+}
+
+@keyframes logo-lift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.4px) rotate(-3deg);
+  }
+}
+
+@keyframes scan-beam {
+  0% {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  68% {
+    opacity: 0.95;
+  }
+  82%,
+  100% {
+    transform: translateX(460%);
+    opacity: 0;
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.logo-lift {
+  animation: logo-lift 4.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.cloud-drift-a {
+  animation: cloud-drift-a 54s ease-in-out infinite alternate;
+}
+
+.cloud-drift-b {
+  animation: cloud-drift-b 40s ease-in-out infinite alternate;
+}
+
+.scan-beam {
+  animation: scan-beam 3.2s ease-in-out infinite;
+}
+
+.soft-pulse {
+  animation: soft-pulse 2.4s ease-in-out infinite;
+}
+
+.progress-slide {
+  animation: progress-slide 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .logo-lift,
+  .cloud-drift-a,
+  .cloud-drift-b,
+  .scan-beam,
+  .soft-pulse,
+  .progress-slide {
+    animation: none !important;
+  }
+
+  .scan-beam,
+  .progress-slide {
+    opacity: 0 !important;
   }
 }

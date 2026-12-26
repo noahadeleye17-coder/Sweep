@@ -4,19 +4,95 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { 
-  Search, Shield, AlertTriangle, CheckCircle, ArrowRight, Sparkles, 
-  Trash2, Lock, RefreshCw, ExternalLink, HelpCircle, Check, X, Zap, ArrowDown, Cpu, Key, Eye 
+import {
+  AlertTriangle,
+  CheckCircle,
+  ChevronDown,
+  Lock,
+  RefreshCw,
+  Shield,
+  Sparkles,
 } from 'lucide-react';
 import { AccountScanResult, SweepItem, scanStellarAccount, buildSweepXdr } from '../lib/stellar';
 import { classifySubentriesWithAI, AIClassificationResult } from '../lib/aiAgent';
-import { connectFreighterWallet, signWithFreighter } from '../lib/wallet';
+import { signWithFreighter } from '../lib/wallet';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Checkbox } from './ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
+import { ReserveBar } from './ReserveBar';
+import { ReserveBarDemo } from './ReserveBarDemo';
+import { Clouds, WaveTransition } from './Decor';
+import { HERO_BLUE } from './PageHero';
+import { STEP_VISUALS } from './StepVisuals';
+import { formatXlm, friendlyWalletMessage, shortKey } from '../lib/format';
 
 interface DashboardProps {
   network: 'TESTNET' | 'MAINNET';
   publicKey: string | null;
   onSetPublicKey: (pk: string) => void;
 }
+
+const STEPS = [
+  {
+    title: 'Scan',
+    body: 'Paste any Stellar public key. Sweep checks Horizon for balances, trustlines, offers, and data entries.',
+  },
+  {
+    title: 'Review',
+    body: 'Each item gets a plain note on whether it is safe to remove and how much XLM that frees.',
+  },
+  {
+    title: 'Sign',
+    body: 'Pick what to clear, review the transaction, and approve it in Varial (formerly Freighter).',
+  },
+];
+
+const SAFETY_POINTS = [
+  {
+    title: 'Funded trustlines stay put',
+    body: 'A trustline that still holds a balance is never removed. Sweep only offers items that are safe to clear.',
+  },
+  {
+    title: 'Sweep never asks for your wallet\'s secret key',
+    body: 'Your secret key stays inside Varial (formerly Freighter). Sweep only builds the transaction for you to approve.',
+  },
+  {
+    title: 'Mainnet is read-only',
+    body: 'You can scan Mainnet freely. Transactions are only built and signed on Testnet.',
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'What is a Stellar reserve?',
+    a: 'Stellar asks every account to keep a minimum balance of XLM. The base is 1 XLM, and each extra entry — a trustline, offer, or data entry — adds 0.50 XLM you cannot spend while it exists.',
+  },
+  {
+    q: 'What is a trustline?',
+    a: 'A trustline is permission for your account to hold a specific token, like USDC. Each trustline locks 0.50 XLM in reserve.',
+  },
+  {
+    q: 'What is an offer?',
+    a: 'An offer is an open trade order on the Stellar exchange. It locks 0.50 XLM until it is filled or cancelled.',
+  },
+];
+
+const TYPE_LABELS: Record<SweepItem['type'], string> = {
+  TRUSTLINE: 'Trustline',
+  OFFER: 'Offer',
+  DATA_ENTRY: 'Data entry',
+  SIGNER: 'Signer',
+  CLAIMABLE_BALANCE: 'Claimable balance',
+};
 
 export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetPublicKey }) => {
   const [inputKey, setInputKey] = useState(publicKey || '');
@@ -29,11 +105,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
   const [txXdr, setTxXdr] = useState<string | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [signing, setSigning] = useState(false);
-  const [hasScannedOnce, setHasScannedOnce] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-
-  // Interactive demo state for the signature visual
-  const [demoCleaned, setDemoCleaned] = useState(false);
 
   useEffect(() => {
     if (scanResult && !scanning && resultsRef.current) {
@@ -45,12 +118,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
     if (e) e.preventDefault();
     const targetKey = inputKey.trim();
     if (!targetKey) {
-      setErrorMsg('Please enter a valid Stellar public key (G...).');
+      setErrorMsg('Enter a Stellar public key (starts with G).');
       return;
     }
 
     setScanning(true);
-    setHasScannedOnce(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     setScanResult(null);
@@ -73,7 +145,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
       setAiClassifications(classifications);
       setScanResult(result);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to scan Stellar account.');
+      setErrorMsg(err.message || 'Could not scan this Stellar account.');
       setScanResult(null);
     } finally {
       setScanning(false);
@@ -92,12 +164,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
 
   const handlePrepareSweep = async () => {
     if (!scanResult || selectedItemIds.size === 0) {
-      setErrorMsg('Please select at least one item to sweep.');
+      setErrorMsg('Select at least one item to sweep.');
       return;
     }
 
     if (network === 'MAINNET') {
-      setErrorMsg('Mainnet mode is read-only for safety. Switch to Testnet to sign transactions.');
+      setErrorMsg('Mainnet is read-only. Switch to Testnet to sign transactions.');
       return;
     }
 
@@ -108,7 +180,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
       setTxXdr(xdr);
       setShowReviewModal(true);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to build transaction XDR.');
+      setErrorMsg(err.message || 'Could not build the transaction.');
     }
   };
 
@@ -126,450 +198,530 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
       const tx = new (await import('@stellar/stellar-sdk')).Transaction(signedXdr, network === 'TESTNET' ? (await import('@stellar/stellar-sdk')).Networks.TESTNET : (await import('@stellar/stellar-sdk')).Networks.PUBLIC);
       const response = await server.submitTransaction(tx);
 
-      setSuccessMsg(`Successfully recovered XLM! Transaction hash: ${response.hash.substring(0, 12)}...`);
+      setSuccessMsg(`XLM recovered. Transaction hash: ${response.hash.substring(0, 12)}...`);
       setShowReviewModal(false);
       setTxXdr(null);
       await handleScan();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Transaction submission failed.');
+      setErrorMsg(friendlyWalletMessage(err.message || 'Transaction submission failed.'));
     } finally {
       setSigning(false);
     }
   };
 
-  const totalRecoverableXlm = scanResult 
+  const totalRecoverableXlm = scanResult
     ? scanResult.items
         .filter(i => selectedItemIds.has(i.id))
         .reduce((acc, i) => acc + i.xlmLocked, 0)
     : 0;
 
-  return (
-    <div className="space-y-24 pb-20">
-      {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden pt-16 lg:pt-24 px-6 lg:px-12 max-w-7xl mx-auto text-center space-y-8">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-sky-900/20 via-slate-950/40 to-slate-950 pointer-events-none" />
-        
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs font-mono shadow-sm">
-          <Sparkles className="w-3.5 h-3.5" /> Stellar Wallet Cleanup Agent
-        </div>
+  const errorBlock = errorMsg ? (
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-xl border border-warn/25 bg-white px-4 py-3 text-sm text-warn"
+    >
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+      <span>{errorMsg}</span>
+    </div>
+  ) : null;
 
-        <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-[1.1]">
-          Reclaim Locked Lumens <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-teal-300 to-emerald-400">
-            Without Risk or Complexity
+  const successBlock = successMsg ? (
+    <div
+      role="status"
+      className="flex items-start gap-2.5 rounded-xl border border-good/25 bg-white px-4 py-3 text-sm text-good"
+    >
+      <CheckCircle className="mt-0.5 size-4 shrink-0" />
+      <span>{successMsg}</span>
+    </div>
+  ) : null;
+
+  const renderItem = (item: SweepItem) => {
+    const ai = aiClassifications.get(item.id);
+    const isSelected = selectedItemIds.has(item.id);
+
+    const recommendation = ai
+      ? ai.recommendation === 'REMOVE'
+        ? 'suggests removing'
+        : ai.recommendation === 'KEEP'
+          ? 'suggests keeping'
+          : 'is unsure, check first'
+      : null;
+    const sourceLabel = ai ? (ai.source === 'GEMINI' ? 'Gemini' : 'Rule-based check') : null;
+    const typeLabel = TYPE_LABELS[item.type];
+    const showTypeLabel = !item.title.toLowerCase().startsWith(typeLabel.toLowerCase());
+
+    return (
+      <li key={item.id}>
+        <label
+          className={`flex items-start gap-4 py-5 ${
+            item.isEligible ? 'cursor-pointer' : 'cursor-default'
+          }`}
+        >
+          <span className="pt-0.5">
+            <Checkbox
+              checked={isSelected}
+              disabled={!item.isEligible}
+              onCheckedChange={() => toggleSelectItem(item.id)}
+              aria-label={`Select ${item.title}`}
+            />
           </span>
-        </h1>
 
-        <p className="text-slate-400 text-lg sm:text-xl max-w-2xl mx-auto font-normal leading-relaxed">
-          Scan your Stellar account through Horizon, let Gemini AI explain reclaimable subentries, and batch-sign cleanups securely in Freighter.
-        </p>
+          <span
+            className={`flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6 ${
+              item.isEligible ? '' : 'opacity-75'
+            }`}
+          >
+            <span className="min-w-0">
+              <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <span className="text-[15px] font-medium text-ink sm:text-base">
+                  {item.title}
+                </span>
+                {showTypeLabel && <span className="text-xs text-ink-faint">{typeLabel}</span>}
+              </span>
 
-        {/* Address Input & Scan Button */}
-        <form onSubmit={handleScan} className="max-w-xl mx-auto flex flex-col sm:flex-row items-center gap-3 pt-4">
-          <div className="relative flex-1 w-full">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
-            <input
+              <span className="mt-1 block font-mono text-xs break-all text-ink-soft">
+                {item.subtitle}
+              </span>
+
+              {ai && (
+                <span className="mt-2 block text-sm leading-relaxed text-ink-soft">
+                  <span className="font-medium text-ink">
+                    {sourceLabel} {recommendation}.
+                  </span>{' '}
+                  {ai.reason}
+                  {ai.source === 'FALLBACK' && ai.fallbackReason && (
+                    <span className="text-ink-faint"> ({ai.fallbackReason})</span>
+                  )}
+                </span>
+              )}
+
+              {!item.isEligible && (
+                <span className="mt-2 flex items-start gap-1.5 text-sm text-warn">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                  <span>{item.ineligibilityReason}</span>
+                </span>
+              )}
+            </span>
+
+            <span className="flex shrink-0 flex-row items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0.5">
+              <span className="text-sm font-medium text-ink tabular-nums">
+                {item.xlmLocked > 0
+                  ? `${item.isEligible ? '+' : ''}${formatXlm(item.xlmLocked)} XLM`
+                  : 'No reserve'}
+              </span>
+              <span className="text-xs text-ink-faint">
+                {item.isEligible ? (isSelected ? 'Will unlock' : 'In reserve') : 'Kept'}
+              </span>
+            </span>
+          </span>
+        </label>
+      </li>
+    );
+  };
+
+  return (
+    <div className="bg-white text-ink">
+      {/* Hero */}
+      <section
+        className="relative overflow-hidden text-white"
+        style={{ backgroundImage: HERO_BLUE }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-[-8%] size-[460px] rounded-full bg-[radial-gradient(circle_at_center,rgba(244,184,96,0.38),rgba(244,184,96,0)_64%)]"
+        />
+        <Clouds variant="hero" />
+        <div className="relative mx-auto max-w-[1120px] px-5 pt-28 pb-20 sm:px-8 sm:pt-36 sm:pb-28 lg:pt-40 lg:pb-32">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white/90 backdrop-blur-sm">
+            <Sparkles className="size-3.5 text-sun" aria-hidden="true" />
+            Stellar reserve cleanup
+          </span>
+          <h1 className="mt-5 max-w-3xl text-[2.75rem] leading-[1.05] font-semibold tracking-[-0.03em] sm:text-6xl lg:text-[4.75rem]">
+            Give your wallet room to breathe.
+          </h1>
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">
+            Sweep finds empty trustlines and open offers that lock XLM in your Stellar account, then clears them in one signed transaction.
+          </p>
+
+          <form onSubmit={handleScan} className="mt-9 flex max-w-2xl flex-col gap-3 sm:flex-row">
+            <label htmlFor="public-key" className="sr-only">
+              Stellar public key
+            </label>
+            <Input
+              id="public-key"
               type="text"
               value={inputKey}
               onChange={(e) => setInputKey(e.target.value)}
-              placeholder="Enter Stellar Public Key (G...)"
-              className="w-full pl-12 pr-4 py-4 bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-all font-mono text-sm shadow-xl"
+              placeholder="Paste a Stellar public key (G...)"
+              autoComplete="off"
+              spellCheck={false}
+              className="h-14 flex-1 rounded-full border-transparent bg-white px-6 font-mono text-sm text-ink placeholder:font-sans placeholder:text-ink-faint focus-visible:border-white focus-visible:ring-white/50"
             />
-          </div>
-          <button
-            type="submit"
-            disabled={scanning}
-            className="w-full sm:w-auto px-8 py-4 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-2xl transition-all shadow-lg shadow-sky-600/25 flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50"
-          >
-            {scanning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-            Scan Account
-          </button>
-        </form>
+            <Button
+              type="submit"
+              size="lg"
+              variant="inverse"
+              disabled={scanning}
+              className="h-14 px-7 text-base max-sm:w-full"
+            >
+              {scanning ? (
+                <>
+                  <RefreshCw className="size-4 animate-spin" />
+                  Scanning…
+                </>
+              ) : (
+                'Scan wallet'
+              )}
+            </Button>
+          </form>
 
-        {errorMsg && (
-          <div className="max-w-xl mx-auto p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-sm flex items-center gap-2 justify-center shadow-lg">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            {errorMsg}
-          </div>
-        )}
+          <p className="mt-4 text-sm text-white/75">
+            Any Stellar public key works. Mainnet is read-only. Signing happens on Testnet.
+          </p>
 
-        {successMsg && (
-          <div className="max-w-xl mx-auto p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-emerald-400 text-sm flex items-center gap-2 justify-center shadow-lg">
-            <CheckCircle className="w-4 h-4 shrink-0" />
-            {successMsg}
-          </div>
-        )}
-
-        {scanning && (
-          <div className="max-w-3xl mx-auto p-5 bg-sky-500/10 border border-sky-500/20 rounded-2xl text-sky-300 text-sm flex items-center justify-center gap-2">
-            <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
-            Scanning account on Horizon and analyzing subentries...
-          </div>
-        )}
-
-        {scanResult && !scanning && (
-          <div ref={resultsRef} className="max-w-4xl mx-auto pt-2 space-y-4 text-left scroll-mt-24 animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-3xl">
-              <p className="text-sm text-slate-300">
-                <span className="font-semibold text-white">{scanResult.items.length} {scanResult.items.length === 1 ? 'item' : 'items'} found</span>
-                <span className="mx-2 text-slate-600">·</span>
-                <span className="font-mono text-sky-400">+{totalRecoverableXlm.toFixed(2)} XLM recoverable</span>
-              </p>
-              <button
-                onClick={handlePrepareSweep}
-                disabled={selectedItemIds.size === 0}
-                className="px-8 py-4 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-2xl transition-all shadow-lg shadow-sky-600/25 flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
-              >
-                Sweep Selected Items ({selectedItemIds.size})
-                <ArrowRight className="w-4 h-4" />
-              </button>
+          {(errorBlock || successBlock || scanning) && (
+            <div className="mt-6 max-w-2xl space-y-3">
+              {!scanResult && errorBlock}
+              {!scanResult && successBlock}
+              {scanning && (
+                <div className="max-w-md rounded-2xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                  <p className="flex items-center gap-2 text-sm text-white/90">
+                    <RefreshCw className="size-4 animate-spin" />
+                    Scanning the account and reviewing each entry…
+                  </p>
+                  <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-white/20">
+                    <div className="progress-slide h-full w-1/3 rounded-full bg-white" />
+                  </div>
+                </div>
+              )}
             </div>
-
-            {scanResult.items.length === 0 ? (
-              <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-3xl text-sm text-slate-300 text-center">
-                No trustlines, offers, data entries, or claimable balances were found for this account. Nothing to sweep.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4">
-                {scanResult.items.map((item) => {
-                  const ai = aiClassifications.get(item.id);
-                  const isSelected = selectedItemIds.has(item.id);
-
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => item.isEligible && toggleSelectItem(item.id)}
-                      className={`p-6 rounded-3xl border transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-6 backdrop-blur-md ${
-                        !item.isEligible
-                          ? 'bg-slate-900/30 border-slate-800/40 opacity-50 cursor-not-allowed'
-                          : isSelected
-                          ? 'bg-slate-900/90 border-sky-500/50 shadow-xl'
-                          : 'bg-slate-900/70 border-slate-800 hover:border-slate-700 cursor-pointer'
-                      }`}
-                    >
-                      <div className="flex items-start gap-4">
-                        <div className="pt-1">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            disabled={!item.isEligible}
-                            onChange={() => {}}
-                            className="w-5 h-5 rounded-lg border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500 cursor-pointer"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-3 flex-wrap">
-                            <span className="font-bold text-white text-base">{item.title}</span>
-                            <span className="text-[11px] px-2.5 py-0.5 rounded-md bg-slate-800 font-mono text-slate-300 border border-slate-700">
-                              {item.type}
-                            </span>
-                            {ai && (
-                              <span className={`text-[11px] px-2.5 py-0.5 rounded-md font-mono font-semibold ${
-                                ai.source === 'GEMINI'
-                                  ? ai.recommendation === 'REMOVE'
-                                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                    : ai.recommendation === 'KEEP'
-                                    ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
-                                    : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                                  : 'bg-slate-800 text-slate-300 border border-slate-700'
-                              }`}>
-                                {ai.source === 'GEMINI' ? 'Gemini AI' : 'Rule-based fallback'}: {ai.recommendation}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-400 font-mono">{item.subtitle}</p>
-                          {ai && (
-                            <p className="text-xs text-slate-300 italic pt-1">
-                              "{ai.reason}"
-                              {ai.source === 'FALLBACK' && ai.fallbackReason && (
-                                <span className="not-italic text-slate-500"> — fallback reason: {ai.fallbackReason}</span>
-                              )}
-                            </p>
-                          )}
-                          {!item.isEligible && (
-                            <p className="text-xs text-red-400 font-medium pt-1 flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5" /> {item.ineligibilityReason}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="text-right">
-                        <div className="text-base font-bold font-mono text-amber-400 tabular-nums">
-                          +{item.xlmLocked} XLM
-                        </div>
-                        <span className="text-[11px] text-slate-500">Reserved</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Signature Visual: Locked XLM blocks that lift and clear */}
-        {!hasScannedOnce && (
-        <div className="pt-12 max-w-3xl mx-auto">
-          <div className="p-6 bg-slate-900/60 backdrop-blur-xl border border-slate-800 rounded-3xl space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
-              <span>EXAMPLE: RESERVED SUBENTRY BLOCKS (0.5 XLM EACH)</span>
-              <span className="text-emerald-400">{demoCleaned ? '1.5 XLM Recovered' : '1.5 XLM Locked'}</span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className={`p-4 rounded-2xl border transition-all duration-500 flex flex-col items-center justify-center gap-1 font-mono text-xs ${
-                demoCleaned ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 -translate-y-2 opacity-80' : 'bg-slate-950 border-slate-800 text-slate-300'
-              }`}>
-                <Lock className="w-4 h-4 text-amber-400" />
-                <span>0.5 XLM</span>
-                <span className="text-[10px] text-slate-500">AQUA Trust</span>
-              </div>
-              <div className={`p-4 rounded-2xl border transition-all duration-500 flex flex-col items-center justify-center gap-1 font-mono text-xs ${
-                demoCleaned ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 -translate-y-2 opacity-80' : 'bg-slate-950 border-slate-800 text-slate-300'
-              }`}>
-                <Lock className="w-4 h-4 text-amber-400" />
-                <span>0.5 XLM</span>
-                <span className="text-[10px] text-slate-500">USDC Trust</span>
-              </div>
-              <div className={`p-4 rounded-2xl border transition-all duration-500 flex flex-col items-center justify-center gap-1 font-mono text-xs ${
-                demoCleaned ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 -translate-y-2 opacity-80' : 'bg-slate-950 border-slate-800 text-slate-300'
-              }`}>
-                <Lock className="w-4 h-4 text-amber-400" />
-                <span>0.5 XLM</span>
-                <span className="text-[10px] text-slate-500">Stale Offer</span>
-              </div>
-              <div className="p-4 rounded-2xl border bg-slate-950/50 border-slate-900 text-slate-500 flex flex-col items-center justify-center gap-1 font-mono text-xs opacity-50">
-                <span>Base (1 XLM)</span>
-                <span className="text-[10px]">Required</span>
-              </div>
-            </div>
-            <div className="text-center pt-2">
-              <button
-                onClick={() => setDemoCleaned(!demoCleaned)}
-                className="text-xs font-medium text-sky-400 hover:text-sky-300 transition-colors underline underline-offset-4"
-              >
-                {demoCleaned ? 'Reset Signature Demo' : 'Click to see blocks lift and clear →'}
-              </button>
-            </div>
-          </div>
+          )}
         </div>
-        )}
       </section>
 
+      <WaveTransition from="#7CC4F0" to="#E3F2FC" />
 
-      <section className="max-w-7xl mx-auto px-6 lg:px-12">
-        <div className="p-8 lg:p-12 bg-slate-900/40 backdrop-blur-xl border border-slate-800 rounded-3xl space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-mono border border-amber-500/20">
-            Example Cleanup (Demo)
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-            <div className="space-y-4">
-              <h3 className="text-2xl font-bold text-white">Before & After XLM Recovery</h3>
-              <p className="text-slate-400 text-sm leading-relaxed">
-                Over time, abandoned trustlines (permissions to hold tokens) and stale DEX offers accumulate, locking hundreds of lumens in reserve. Sweep identifies these inactive subentries instantly.
-              </p>
-              <div className="flex items-center gap-6 pt-2">
+      {/* Scan results, or the example reserve bar before the first scan */}
+      {scanResult && !scanning ? (
+        <section ref={resultsRef} className="scroll-mt-16 bg-sky-pale">
+          <div className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
+            <div className="rounded-[2rem] bg-white p-5 shadow-[0_24px_60px_-40px_rgba(11,79,138,0.4)] sm:p-8 lg:p-10">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <span className="text-xs text-slate-500 uppercase tracking-wider">Before Sweep</span>
-                  <div className="text-2xl font-bold font-mono text-amber-400 tabular-nums">14.5 XLM Locked</div>
+                  <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                    Scan results
+                  </h2>
+                  <p className="mt-2 text-sm text-ink-soft">
+                    <span className="font-mono text-xs text-ink">
+                      {shortKey(scanResult.publicKey)}
+                    </span>
+                    <span className="mx-2">·</span>
+                    {scanResult.items.length}{' '}
+                    {scanResult.items.length === 1 ? 'item' : 'items'}
+                    <span className="mx-2">·</span>
+                    {network === 'TESTNET' ? 'Testnet' : 'Mainnet'}
+                  </p>
                 </div>
-                <ArrowRight className="w-6 h-6 text-slate-600" />
-                <div>
-                  <span className="text-xs text-slate-500 uppercase tracking-wider">After Sweep</span>
-                  <div className="text-2xl font-bold font-mono text-emerald-400 tabular-nums">1.0 XLM Min</div>
-                </div>
+                <Button
+                  type="button"
+                  onClick={handlePrepareSweep}
+                  disabled={selectedItemIds.size === 0}
+                  className="w-full sm:w-auto"
+                >
+                  {selectedItemIds.size === 0
+                    ? 'Select an item to sweep'
+                    : `Sweep ${selectedItemIds.size} ${selectedItemIds.size === 1 ? 'item' : 'items'}`}
+                </Button>
               </div>
+
+              {errorMsg && <div className="mt-6">{errorBlock}</div>}
+              {successBlock && <div className="mt-6">{successBlock}</div>}
+
+              <div className="mt-8 rounded-2xl border border-line bg-mist p-5 sm:p-6">
+                <ReserveBar
+                  balanceXlm={parseFloat(scanResult.nativeBalance)}
+                  lockedXlm={scanResult.reserveXlm}
+                  unlockingXlm={totalRecoverableXlm}
+                  note={
+                    network === 'MAINNET'
+                      ? 'Mainnet is read-only. Switch to Testnet to sign.'
+                      : undefined
+                  }
+                />
+              </div>
+
+              {scanResult.items.length === 0 ? (
+                <p className="py-10 text-sm text-ink-soft">
+                  No trustlines, offers, data entries, or claimable balances were found for
+                  this account. Nothing to sweep.
+                </p>
+              ) : (
+                <ul className="mt-4 divide-y divide-line">
+                  {scanResult.items.map(renderItem)}
+                </ul>
+              )}
             </div>
-            <div className="p-6 bg-slate-950/80 border border-slate-800/80 rounded-2xl font-mono text-xs space-y-3 text-slate-300 shadow-inner">
-              <div className="flex items-center justify-between text-slate-500 pb-2 border-b border-slate-900">
-                <span>DEMO ACCOUNT ID</span>
-                <span className="text-sky-400">GDUX...SAMPLE</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Unused Trustline (USDC)</span>
-                <span className="text-emerald-400">+0.5 XLM Recovered</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Stale DEX Offer (#4921)</span>
-                <span className="text-emerald-400">+0.5 XLM Recovered</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Abandoned Data Entry</span>
-                <span className="text-emerald-400">+0.5 XLM Recovered</span>
-              </div>
-              <div className="pt-2 border-t border-slate-900 flex justify-between font-bold text-white">
-                <span>Total Lumens Unlocked</span>
-                <span className="text-emerald-400">1.5 XLM</span>
-              </div>
-            </div>
           </div>
-        </div>
-      </section>
-
-      {/* 3. HOW IT WORKS */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-12 space-y-12">
-        <div className="text-center max-w-2xl mx-auto space-y-3">
-          <h2 className="text-3xl font-bold text-white">How Sweep Works</h2>
-          <p className="text-slate-400 text-sm">Three straightforward steps to clean your Stellar wallet.</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="p-8 bg-slate-900/60 backdrop-blur-md border border-slate-800 rounded-3xl space-y-4 shadow-xl">
-            <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center font-bold font-mono">
-              01
-            </div>
-            <h3 className="text-lg font-bold text-white">Scan</h3>
-            <p className="text-slate-400 text-sm leading-relaxed">
-              Enter any Stellar public key. Sweep queries Horizon to inspect account balances, subentries, trustlines, and open orders.
-            </p>
-          </div>
-
-          <div className="p-8 bg-slate-900/60 backdrop-blur-md border border-slate-800 rounded-3xl space-y-4 shadow-xl">
-            <div className="w-12 h-12 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-teal-400 flex items-center justify-center font-bold font-mono">
-              02
-            </div>
-            <h3 className="text-lg font-bold text-white">Review</h3>
-            <p className="text-slate-400 text-sm leading-relaxed">
-              Gemini AI analyzes each item and provides plain-English reasons for whether to remove or keep it, ranked by value.
-            </p>
-          </div>
-
-          <div className="p-8 bg-slate-900/60 backdrop-blur-md border border-slate-800 rounded-3xl space-y-4 shadow-xl">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold font-mono">
-              03
-            </div>
-            <h3 className="text-lg font-bold text-white">Sign</h3>
-            <p className="text-slate-400 text-sm leading-relaxed">
-              Sweep builds one atomic transaction. You review the XDR and approve it securely inside your Freighter wallet.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. SAFETY GUARANTEES */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-12">
-        <div className="p-8 lg:p-12 bg-gradient-to-br from-slate-900/80 to-slate-950 border border-slate-800 rounded-3xl space-y-8 shadow-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-mono border border-emerald-500/20">
-            <Shield className="w-3.5 h-3.5" /> Non-Negotiable Safety
-          </div>
-          <div className="space-y-3">
-            <h2 className="text-3xl font-bold text-white">Built for Maximum Ledger Safety</h2>
-            <p className="text-slate-400 text-sm max-w-2xl">
-              Sweep adheres to strict cryptographic and architectural guardrails to ensure your funds remain secure at all times.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 bg-slate-950/60 border border-slate-800 rounded-2xl space-y-3">
-              <Shield className="w-6 h-6 text-emerald-400" />
-              <h4 className="text-base font-bold text-white">Zero-Balance Protection</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Deterministic code strictly blocks the removal of any trustline with a non-zero balance or open liability. You can never accidentally drop active tokens.
+        </section>
+      ) : (
+        <section className="relative overflow-hidden bg-sky-pale">
+          <Clouds variant="light" className="opacity-70" />
+          <div className="relative mx-auto grid max-w-[1120px] gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-14">
+            <div>
+              <span className="text-xs font-medium tracking-wide text-sky-deep uppercase">
+                What's at stake
+              </span>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                Small entries, real XLM.
+              </h2>
+              <p className="mt-4 max-w-md text-base leading-relaxed text-ink-soft">
+                Every empty trustline, open offer, and data entry holds 0.50 XLM in reserve.
+                Sweep shows which ones are safe to clear and how much that frees.
               </p>
+              <ul className="mt-7 space-y-3 text-[15px] text-ink-soft">
+                {[
+                  '1 XLM base reserve always stays locked.',
+                  'Each extra entry adds 0.50 XLM to the reserve.',
+                  'Funded trustlines are never offered for removal.',
+                ].map((line) => (
+                  <li key={line} className="flex items-start gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="mt-2 size-1.5 shrink-0 rounded-full bg-sky-deep"
+                    />
+                    {line}
+                  </li>
+                ))}
+              </ul>
             </div>
-
-            <div className="p-6 bg-slate-950/60 border border-slate-800 rounded-2xl space-y-3">
-              <Key className="w-6 h-6 text-sky-400" />
-              <h4 className="text-base font-bold text-white">No Secret Key Storage</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Sweep never asks for, stores, or logs secret keys or seed phrases. All transaction signing happens exclusively inside your local browser extension (Freighter).
-              </p>
-            </div>
-
-            <div className="p-6 bg-slate-950/60 border border-slate-800 rounded-2xl space-y-3">
-              <Eye className="w-6 h-6 text-indigo-400" />
-              <h4 className="text-base font-bold text-white">Testnet & Mainnet Read-Only</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                All transaction signing is restricted to Testnet by default. Mainnet scanning operates strictly as a read-only portfolio audit tool.
-              </p>
-            </div>
+            <ReserveBarDemo />
           </div>
-        </div>
-      </section>
-
-      {/* 5. SHORT FAQ & FOOTER */}
-      <section className="max-w-4xl mx-auto px-6 lg:px-12 space-y-12">
-        <div className="text-center space-y-3">
-          <h2 className="text-3xl font-bold text-white">Frequently Asked Questions</h2>
-          <p className="text-slate-400 text-sm">Everything you need to know about Stellar reserves and account cleanup.</p>
-        </div>
-
-        <div className="space-y-4">
-          <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-2">
-            <h4 className="text-base font-bold text-white">What is a Stellar reserve?</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              To prevent ledger spam, Stellar requires accounts to maintain a minimum balance of native XLM (0.5 XLM base reserve per subentry, such as trustlines and open offers).
-            </p>
-          </div>
-
-          <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-2">
-            <h4 className="text-base font-bold text-white">What is a trustline?</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              A trustline is an explicit permission set on your account allowing you to hold a specific non-native asset (like USDC or custom tokens). Each trustline locks 0.5 XLM in reserve.
-            </p>
-          </div>
-
-          <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-2">
-            <h4 className="text-base font-bold text-white">What is an offer?</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              An open DEX trade offer on the Stellar decentralized exchange. Each open order acts as a subentry locking 0.5 XLM until executed or cancelled.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Review Modal */}
-      {showReviewModal && txXdr && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xl flex items-center justify-center z-50 p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-8 space-y-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                <Shield className="w-5 h-5 text-emerald-400" /> Review Batch Transaction
-              </h3>
-              <button onClick={() => setShowReviewModal(false)} className="text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4 text-sm text-slate-300">
-              <p>
-                You are about to submit a transaction containing <span className="font-bold text-white">{selectedItemIds.size}</span> operations to unlock approximately <span className="font-bold text-sky-400">{totalRecoverableXlm.toFixed(2)} XLM</span>.
-              </p>
-
-              <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-2">
-                <span className="text-xs text-slate-400 font-medium">Transaction XDR (Testnet)</span>
-                <div className="text-xs font-mono text-slate-400 bg-slate-900 p-3 rounded-xl overflow-x-auto max-h-32">
-                  {txXdr}
-                </div>
-              </div>
-
-              <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-amber-300 text-xs flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Safety Guarantee: Signing happens strictly inside your Freighter wallet. Sweep never asks for, stores, or logs secret keys.
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                onClick={() => setShowReviewModal(false)}
-                className="px-5 py-3 text-xs font-medium text-slate-300 bg-slate-800 rounded-xl hover:bg-slate-700 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSignAndSubmit}
-                disabled={signing}
-                className="px-7 py-3 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-xl transition-all shadow-lg shadow-sky-600/25 flex items-center gap-2 disabled:opacity-50"
-              >
-                {signing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                Sign & Submit in Freighter
-              </button>
-            </div>
-          </div>
-        </div>
+        </section>
       )}
+
+      {/* How it works */}
+      <section className="relative overflow-hidden bg-white">
+        <div className="mx-auto max-w-[1120px] px-5 py-14 sm:px-8 sm:py-20">
+          <span className="text-xs font-medium tracking-wide text-sky-deep uppercase">
+            Three steps
+          </span>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+            How it works
+          </h2>
+          <div className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+            {STEPS.map((step, idx) => {
+              const Visual = STEP_VISUALS[idx];
+              return (
+                <div key={step.title}>
+                  <Visual />
+                  <span className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-ink-faint uppercase">
+                    Step {idx + 1}
+                  </span>
+                  <h3 className="mt-2 text-xl font-medium tracking-tight">{step.title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
+                    {step.body}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <WaveTransition from="#FFFFFF" to="#0C1B2A" />
+
+      {/* Safety */}
+      <section className="relative overflow-hidden bg-navy text-white">
+        <Clouds variant="navy" />
+        <div className="relative mx-auto max-w-[1120px] px-5 py-16 sm:px-8 sm:py-20">
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-16">
+            <div>
+              <span className="text-xs font-medium tracking-wide text-sky-light uppercase">
+                Guardrails
+              </span>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                Safe by default
+              </h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-white/70">
+                The same rules run on every scan and every transaction.
+              </p>
+              <ul className="mt-8 space-y-3">
+                {SAFETY_POINTS.map((point) => (
+                  <li
+                    key={point.title}
+                    className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"
+                  >
+                    <h3 className="text-base font-medium tracking-tight text-white">
+                      {point.title}
+                    </h3>
+                    <p className="mt-1.5 text-[15px] leading-relaxed text-white/70">
+                      {point.body}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="rounded-[1.75rem] border border-white/10 bg-white/[0.05] p-5 backdrop-blur-sm sm:p-6"
+            >
+              <p className="text-xs font-medium tracking-wide text-white/50 uppercase">
+                What Sweep will not touch
+              </p>
+
+              <div className="mt-4 rounded-2xl border border-white/10 bg-navy/70 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-white">USDC trustline</p>
+                    <p className="mt-0.5 text-xs text-white/55">Holds 25.00 USDC</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sun/35 bg-sun/15 px-2.5 py-1 text-xs font-medium text-sun">
+                    <Lock className="size-3" />
+                    Funded · stays locked
+                  </span>
+                </div>
+
+                <div className="mt-5 flex h-10 gap-[3px]">
+                  <div className="h-full flex-[1.5] rounded-l-full bg-white/15" />
+                  <div className="h-full flex-[3] bg-sun" />
+                  <div className="h-full flex-[1] rounded-r-full bg-white/25" />
+                </div>
+                <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-white/60">
+                  <span className="inline-flex items-baseline gap-1.5">
+                    <span className="inline-block size-2 rounded-full bg-sun" />
+                    Held in reserve{' '}
+                    <span className="font-medium text-white tabular-nums">0.50 XLM</span>
+                  </span>
+                  <span>Not selectable</span>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-light/15 text-sky-light">
+                  <Lock className="size-4" />
+                </span>
+                <p className="text-sm leading-relaxed text-white/70">
+                  A trustline with a balance stays locked. Sweep never offers to remove it,
+                  and the base reserve is never touched.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <WaveTransition from="#0C1B2A" to="#E3F2FC" flip />
+
+      {/* FAQ */}
+      <section className="bg-sky-pale">
+        <div className="mx-auto max-w-[1120px] px-5 py-14 sm:px-8 sm:py-20">
+          <div className="grid gap-8 rounded-[2rem] bg-white p-5 shadow-[0_24px_60px_-40px_rgba(11,79,138,0.4)] sm:p-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16 lg:p-10">
+            <div>
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>
+              <p className="mt-3 text-base leading-relaxed text-ink-soft">
+                Short answers about Stellar reserves.
+              </p>
+            </div>
+            <div className="border-t border-line">
+              {FAQ_ITEMS.map((item, idx) => (
+                <Collapsible
+                  key={item.q}
+                  open={openFaq === idx}
+                  onOpenChange={(open) => setOpenFaq(open ? idx : null)}
+                  className="border-b border-line"
+                >
+                  <CollapsibleTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between gap-4 rounded-md py-5 text-left text-base font-medium text-ink outline-none transition-colors hover:text-sky-deep focus-visible:ring-2 focus-visible:ring-sky-deep/30"
+                    >
+                      {item.q}
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`size-4 shrink-0 text-ink-faint transition-transform duration-200 ${
+                          openFaq === idx ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <p className="pb-5 text-[15px] leading-relaxed text-ink-soft">
+                      {item.a}
+                    </p>
+                  </CollapsibleContent>
+                </Collapsible>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Review dialog */}
+      <Dialog
+        open={showReviewModal}
+        onOpenChange={(open) => {
+          if (!signing) setShowReviewModal(open);
+        }}
+      >
+        <DialogContent className="max-w-xl overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-sky-deep via-sky-light to-sun"
+          />
+          <DialogHeader>
+            <DialogTitle>Review transaction</DialogTitle>
+            <DialogDescription>
+              This batch has {selectedItemIds.size}{' '}
+              {selectedItemIds.size === 1 ? 'operation' : 'operations'} and frees about{' '}
+              {formatXlm(totalRecoverableXlm)} XLM once confirmed.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {errorMsg && <div>{errorBlock}</div>}
+            <div>
+              <p className="text-sm font-medium text-ink">Transaction XDR (Testnet)</p>
+              <div className="mt-2 max-h-32 overflow-auto rounded-xl border border-line bg-mist p-3 font-mono text-xs leading-relaxed break-all text-ink-soft">
+                {txXdr}
+              </div>
+            </div>
+            <p className="flex items-start gap-2 text-sm leading-relaxed text-ink-soft">
+              <Shield className="mt-0.5 size-4 shrink-0 text-sky-deep" aria-hidden="true" />
+              <span>
+                Signing happens inside Varial (formerly Freighter). Sweep never asks for, stores, or logs your secret key.
+              </span>
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowReviewModal(false)}
+              disabled={signing}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSignAndSubmit}
+              disabled={signing}
+              className="w-full sm:w-auto"
+            >
+              {signing ? (
+                <>
+                  <RefreshCw className="size-4 animate-spin" />
+                  Signing…
+                </>
+              ) : (
+                'Sign in Varial'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

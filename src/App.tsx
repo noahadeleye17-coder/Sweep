@@ -5,10 +5,12 @@
 
 import React, { useState } from 'react';
 import { Navbar } from './components/Navbar';
+import { Footer } from './components/Footer';
 import { Dashboard } from './components/Dashboard';
 import { MessyWalletView } from './components/MessyWalletView';
 import { SafetyTestsView } from './components/SafetyTestsView';
 import { connectFreighterWallet } from './lib/wallet';
+import { friendlyWalletMessage } from './lib/format';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
@@ -20,10 +22,10 @@ export default function App() {
       const pubKey = await connectFreighterWallet();
       if (pubKey) {
         setPublicKey(pubKey);
-        setActiveTab('dashboard');
+        handleTabChange('dashboard');
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to connect Freighter wallet.');
+      alert(friendlyWalletMessage(err.message || 'Could not connect to wallet.'));
     }
   };
 
@@ -31,11 +33,16 @@ export default function App() {
     setPublicKey(null);
   };
 
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    window.scrollTo(0, 0);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white">
+    <div className="flex min-h-screen flex-col bg-white text-ink">
       <Navbar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleTabChange}
         network={network}
         setNetwork={setNetwork}
         publicKey={publicKey}
@@ -55,13 +62,14 @@ export default function App() {
           <MessyWalletView
             onSelectKey={(pk) => {
               setPublicKey(pk);
-              setActiveTab('dashboard');
+              handleTabChange('dashboard');
             }}
           />
         )}
         {activeTab === 'safety-tests' && <SafetyTestsView />}
       </main>
 
+      <Footer onNavigate={handleTabChange} />
     </div>
   );
 }
