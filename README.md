@@ -264,10 +264,10 @@ The demo wallet's four setup transactions and the sweep are the only proofs clai
 ### Install
 
 ```bash
-npm install --legacy-peer-deps
+npm install
 ```
 
-`--legacy-peer-deps` is needed because of an existing peer-dependency mismatch between the pinned `esbuild` version and Vite 8; without the flag npm refuses the install.
+No extra flags are needed; Vite 8 and esbuild 0.28 share a compatible peer range.
 
 ### Environment file
 
