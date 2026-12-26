@@ -152,7 +152,7 @@ export const ReserveBarDemo: React.FC = () => {
                 flexBasis: 0,
                 minWidth: 0,
                 transform: `translateY(${-lift * 46}px) rotate(${lift * (i % 2 === 0 ? -7 : 7)}deg) scale(${1 - lift * 0.18})`,
-                opacity: 1 - Math.pow(lift, 3) * 0.9,
+                opacity: lift >= 1 ? 0 : 1 - Math.pow(lift, 3) * 0.9,
               }}
             />
           ))}
