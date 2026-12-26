@@ -9,9 +9,9 @@
 - **Live demo:** **TODO** — not deployed yet. Add the hosted URL here once it exists.
 - **Demo video:** **TODO** — not recorded yet. Add the video link here once it is uploaded.
 
-![Sweep scan results for a real Testnet demo wallet: 6 items, 2.50 XLM unlockable, funded SAFE trustline kept](docs/screenshots/review.png)
+![Sweep scan results for a real Testnet demo wallet: 6 items, 4 ticked for 2.00 XLM, funded SAFE trustline kept, USDC trustline left unticked because Gemini is unsure](docs/screenshots/review.png)
 
-*Real scan of a Testnet demo account: six entries, five of them safe to clear for **+2.50 XLM**, and the funded SAFE trustline left alone because it still holds 100 SAFE.*
+*Real scan of a Testnet demo account: six entries, four ticked for **+2.00 XLM**, the funded SAFE trustline kept, and the empty USDC trustline left unticked because the explanation says Gemini is unsure.*
 
 ---
 
@@ -71,10 +71,10 @@ No key is needed for this step, and nothing is changed on-chain.
 
 Sweep shows a **reserve bar** and one row per item:
 
-- The bar splits your balance into **Locked** (what stays reserved after the ticked items are cleared), **Unlocks** (how much the ticked items free — shown in sky blue) and **Spendable** (what you can spend once they are cleared).
+- The bar shows the balance split into **Locked** (the reserve held right now), **Spendable** (the balance you can spend right now: balance minus Locked) and **Unlocks** (how much the ticked items would free — shown in sky blue).
 - Every row shows what the item is, its issuer or offer details, how much XLM it holds (0.50 XLM for a trustline, offer or data entry), and a short note explaining whether it is safe to remove.
 - The note comes from **Gemini** when an API key is configured ("Gemini suggests removing…"), or from the built-in **rule-based check** when Gemini is unavailable. A small fallback note says why.
-- Eligible items of the types Sweep can clear — trustlines, offers and data entries — are ticked by default. You can untick any of them and the **Unlocks** amount updates immediately.
+- Eligible items of the types Sweep can clear — trustlines, offers and data entries — are ticked by default **unless** their explanation says the AI is unsure, check first (`ASK_ME`). Those start unticked; you can still tick one yourself if you are sure. You can untick any item, and the **Unlocks** amount updates immediately to match the ticked rows.
 - **Funded trustlines cannot be ticked.** Their checkbox is disabled and they show an amber note, for example: *"Non-zero balance (100.0000000). Must empty balance before removing trustline."*
 
 Before your first scan, the page shows an **animated sample** of the same idea:
@@ -85,11 +85,11 @@ This is a fixed illustration, not your data: an account with 12.00 XLM and 4.00 
 
 ### Step 3 — Sign
 
-![Review transaction dialog with 5 operations, 2.50 XLM freed, the transaction XDR and a Sign in Varial button](docs/screenshots/sign.png)
+![Review transaction dialog with 4 operations, 2.00 XLM freed, the transaction XDR and a Sign in Varial button](docs/screenshots/sign.png)
 
-Click **Sweep 5 items** (the number follows your ticked rows). Sweep builds **one** Stellar transaction containing one operation per selected item and opens the review dialog, which shows:
+Click **Sweep 4 items** (the number follows your ticked rows). Sweep builds **one** Stellar transaction containing one operation per selected item and opens the review dialog, which shows:
 
-- how many operations are in the batch and how much XLM it frees once confirmed,
+- how many operations are in the batch and how much XLM it frees once confirmed (4 operations and 2.00 XLM in this screenshot),
 - the transaction envelope (XDR) for Testnet,
 - a reminder that signing happens inside Varial (formerly Freighter) and that Sweep never asks for, stores or logs your secret key.
 
@@ -101,20 +101,20 @@ Click **Sweep 5 items** (the number follows your ticked rows). Sweep builds **on
 
 This is the real Testnet demo account from the [proof section](#8-proof-on-testnet), before and after the sweep.
 
-| Before the sweep | After the sweep |
+| Before the sweep | After the sweep (re-scan) |
 | --- | --- |
-| ![Reserve bar before: 1.50 XLM locked, 9,998.50 XLM spendable, +2.50 XLM unlocks](docs/screenshots/before.png) | ![Reserve bar after: 1.50 XLM locked, 9,998.50 XLM spendable, nothing left to unlock](docs/screenshots/after.png) |
+| ![Reserve bar before: 4.00 XLM locked, 9,996.00 XLM spendable, +2.00 XLM unlocks for the 4 ticked items](docs/screenshots/before.png) | ![Reserve bar after: 2.00 XLM locked, 9,998.00 XLM spendable, +0.50 XLM unlocks for the now-ticked USDC trustline](docs/screenshots/after.png) |
 
-The **before** bar includes the sky-blue *Unlocks +2.50 XLM* part because five items are ticked; the dark part already shows the 1.50 XLM that will remain locked afterwards. The **after** bar has no unlock left — the same 1.50 XLM is still locked, now made up only of the 1.00 XLM base reserve and the 0.50 XLM deposit behind the funded SAFE trustline.
+The **before** bar shows the current state: **Locked 4.00 XLM** (1.00 base + six 0.50 entries), **Spendable 9,996.00 XLM**, and **Unlocks +2.00 XLM** for the four ticked items. The **after** bar (captured on the automatic re-scan) shows **Locked 2.00 XLM** (1.00 base + 0.50 SAFE + 0.50 USDC), **Spendable 9,998.00 XLM**, and **Unlocks +0.50 XLM** because the remaining empty USDC trustline is now ticked.
 
-![After the real sweep: re-scan shows 1 item, the funded SAFE trustline, kept](docs/screenshots/after-results.png)
+![After the real sweep: re-scan shows 2 items, the funded SAFE trustline kept and the empty USDC trustline](docs/screenshots/after-results.png)
 
 After the sweep confirmed and the account was scanned again:
 
-- **6 items → 1 item.** The two empty trustlines (AQUA, USDC), the open offer, and the two data entries are gone.
-- **Subentries 6 → 1**, so the reserve fell from **4.00 XLM to 1.50 XLM** (1.00 base + 0.50 for the remaining SAFE trustline).
-- The **SAFE trustline stayed**: it still holds 100 SAFE, so Sweep kept it and the Sweep button is disabled because nothing eligible is left.
-- The native balance is shown as 10,000.00 XLM (the raw balance is 9,999.99989 XLM; the small 0.00011 XLM difference from 10,000 is network fees paid during setup and the sweep).
+- **6 items → 2 items.** The empty AQUA trustline, the open offer, and the two data entries are gone. The funded SAFE trustline and the empty USDC trustline remain: SAFE is ineligible because it holds 100 SAFE, and USDC was left unticked on the first scan because Gemini was unsure about it.
+- **Subentries 6 → 2**, so the reserve fell from **4.00 XLM to 2.00 XLM** (1.00 base + 0.50 for SAFE + 0.50 for USDC).
+- On the re-scan, Gemini suggested removing the empty USDC trustline, so it is now ticked with **Unlocks +0.50 XLM**. Gemini's wording can change between runs (unsure on the first scan, remove on the second); you decide whether to tick it. The **SAFE trustline stays** and its checkbox remains disabled.
+- The native balance is shown as 10,000.00 XLM (the raw balance is 9,999.99990 XLM; the small 0.00010 XLM difference from 10,000 is network fees paid during setup and the sweep).
 
 ## 5. How it uses Stellar and Gemini
 
@@ -128,7 +128,7 @@ After the sweep confirmed and the account was scanned again:
   - **Trustline** → `changeTrust` with limit `0`.
   - **Offer** → `manageSellOffer` with amount `0` and the offer's ID (cancel).
   - **Data entry** → `manageData` with value `null` (delete).
-- **One atomic transaction.** All selected operations are in the same Stellar transaction. Stellar applies every operation or none of them: if one fails, the whole batch fails and the reserves stay where they are. The fee is set to the base fee of 100 stroops per operation (500 stroops for the five-operation proof transaction). The transaction times out after 30 seconds.
+- **One atomic transaction.** All selected operations are in the same Stellar transaction. Stellar applies every operation or none of them: if one fails, the whole batch fails and the reserves stay where they are. The fee is set to the base fee of 100 stroops per operation (400 stroops for the four-operation proof transaction). The transaction times out after 30 seconds.
 - **Wallet signing.** `src/lib/wallet.ts` wraps `@stellar/freighter-api` (v6) to connect to Varial (formerly Freighter), read the public key, and call `signTransaction(xdr, { networkPassphrase })`. Sweep never sees the secret key; the extension signs inside its own sandbox. After signing, the app submits the signed envelope to Horizon and re-scans the account.
 - **Mainnet is read-only.** Scanning Mainnet is allowed; preparing a sweep on Mainnet is blocked in the interface with a message to switch to Testnet. Mainnet signing is not offered.
 
@@ -137,10 +137,10 @@ After the sweep confirmed and the account was scanned again:
 The Gemini integration lives in `src/lib/aiAgent.ts` (browser side) and `server/gemini.ts` (server side).
 
 - After a scan, the browser sends each item's **id, type, title, subtitle, XLM amount and eligibility flag** to `POST /api/classify-subentries`. No public key, no secret key, no seed phrase and no full transaction leaves the browser.
-- The route is served by a Vite middleware in `server/gemini.ts` (wired into both `npm run dev` and `npm run preview`), so there is no separate backend process. It calls the Google GenAI SDK with the model `gemini-3.5-flash-lite` and asks for a plain-English `REMOVE`, `KEEP` or `ASK_ME` recommendation, a confidence number, and a short reason for each item.
+- The route is served locally by a Vite middleware in `server/gemini.ts` (wired into both `npm run dev` and `npm run preview`) and on Vercel by the serverless function in `api/classify-subentries.ts`. Both call the same `classifySubentries()` function in `server/gemini.ts`. It calls the Google GenAI SDK with the model `gemini-3.5-flash-lite` and asks for a plain-English `REMOVE`, `KEEP` or `ASK_ME` recommendation, a confidence number, and a short reason for each item.
 - The reply is validated and attached to each item as a label and a sentence. **It cannot change what Sweep does.** Which items are eligible, how much each holds, which operations are built, and the transaction XDR are all decided in ordinary code in `src/lib/stellar.ts`. An ineligible item has its checkbox disabled and `buildSweepXdr()` throws if it is ever handed one anyway.
 - **Fallback.** If `GEMINI_API_KEY` is missing, Gemini is unreachable, or its answer cannot be parsed, the app uses a built-in rule-based classifier and labels the note "Rule-based check" with the reason for the fallback. The scan and sweep flow still works without Gemini.
-- The Gemini API key stays on the server. Error logging in `server/gemini.ts` records only sanitised fields (status, code, name), never the key, request body or raw provider payload.
+- The Gemini API key stays on the server: only `server/gemini.ts` and `api/classify-subentries.ts` read `process.env.GEMINI_API_KEY`, and the browser never receives it. Error logging in `server/gemini.ts` records only sanitised fields (status, code, name), never the key, request body or raw provider payload.
 
 **Plain-English glossary:** a *trustline* is an account's permission to hold a particular token; *reserve* is XLM the network requires an account to keep; *Horizon* is Stellar's API server; *XDR* is the encoded transaction envelope; *stroop* is one ten-millionth of an XLM; *atomic* means all operations in a transaction succeed or none do.
 
@@ -184,8 +184,8 @@ flowchart LR
     TESTS["src/lib/safetyTests.ts<br/>in-app checks"]
   end
 
-  subgraph LocalServer["Vite dev / preview server (same process)"]
-    API["server/gemini.ts<br/>POST /api/classify-subentries"]
+  subgraph LocalServer["Server routes (Vite middleware locally · /api function on Vercel)"]
+    API["server/gemini.ts<br/>classifySubentries · middleware<br/>api/classify-subentries.ts"]
   end
 
   subgraph External["External services"]
@@ -219,25 +219,28 @@ flowchart LR
 - `src/lib/wallet.ts` — Varial (formerly Freighter) connection and signing calls.
 - `src/lib/testWallet.ts` — creates the Testnet demo account through Friendbot and Horizon.
 - `src/lib/safetyTests.ts` — the three in-app checks.
-- `server/gemini.ts` — the Gemini middleware used by `npm run dev` and `npm run preview`.
+- `server/gemini.ts` — the shared Gemini classification logic plus the Vite middleware used by `npm run dev` and `npm run preview`.
+- `api/classify-subentries.ts` — the Vercel serverless function that serves the same `POST /api/classify-subentries` route in production.
 - `docs/screenshots/` — every image in this README.
 
 ## 8. Proof on Testnet
 
 All of the following are real Testnet transactions, confirmed on Horizon. The review, sign, before and after screenshots above are from this same demo account.
 
-**Demo account:** [`GDDXQ5TH37G3RTNX5Z6B2BSWXTVJVSIAZI62SDDP5HMYMIEZ33T2PJ7Q`](https://stellar.expert/explorer/testnet/account/GDDXQ5TH37G3RTNX5Z6B2BSWXTVJVSIAZI62SDDP5HMYMIEZ33T2PJ7Q) (generated fresh for this run; its secret key was kept only in a temporary local file outside the repository and is not published).
+**Demo account:** [`GD24G23GQ3FC5JYSHIRBSID4JD6NH5V6JR6VIOT7HQSOHO3LNJXBG2ES`](https://stellar.expert/explorer/testnet/account/GD24G23GQ3FC5JYSHIRBSID4JD6NH5V6JR6VIOT7HQSOHO3LNJXBG2ES) (generated fresh for this run; its secret key was kept only in a temporary local file outside the repository and is not published).
 
-**The sweep transaction:** [`a1c9a6ee3bacfbc1d208e2b4b8f70915e1cd604a16ee2b15c7a9857424248e37`](https://stellar.expert/explorer/testnet/tx/a1c9a6ee3bacfbc1d208e2b4b8f70915e1cd604a16ee2b15c7a9857424248e37)
+**The sweep transaction:** [`c42f86ea2317578fb3488277263b1c3fa11ced25c3c830469f80cdde1520817c`](https://stellar.expert/explorer/testnet/tx/c42f86ea2317578fb3488277263b1c3fa11ced25c3c830469f80cdde1520817c)
 
 | Field | Value |
 | --- | --- |
 | Status | Successful (`successful: true`) |
-| Ledger | `6453012` |
-| Created | 2026-12-26T12:38:40Z |
-| Fee charged | 500 stroops (5 operations × 100 stroops) |
-| Operations | 2 × `change_trust` (empty AQUA and USDC trustlines), 1 × `manage_sell_offer` (cancel open offer), 2 × `manage_data` (delete `ProjectScope` and `SweepDemoTag`) |
-| Account after | `subentry_count` 1 (only the funded SAFE trustline remains), balance 9,999.99989 XLM |
+| Ledger | `6460349` |
+| Created | 2026-12-26T22:50:05Z |
+| Fee charged | 400 stroops (4 operations × 100 stroops) |
+| Operations | 1 × `change_trust` (empty AQUA trustline), 1 × `manage_sell_offer` (cancel open offer), 2 × `manage_data` (delete `ProjectScope` and `SweepDemoTag`) |
+| Account after | `subentry_count` 2 (funded SAFE trustline and empty USDC trustline remain), balance 9,999.99990 XLM |
+
+The four operations are exactly the four items ticked by default on the first scan (AQUA, the offer and the two data entries). The funded SAFE trustline was ineligible, and the empty USDC trustline was left unticked because Gemini marked it `ASK_ME` ("is unsure, check first").
 
 **How this transaction was signed (full disclosure):** in the normal app, Sweep hands the XDR to Varial (formerly Freighter) and the extension asks you to approve. No extension was available in the automated test browser used for this proof, so the transaction built by Sweep's own `buildSweepXdr()` was signed with the demo wallet's Testnet key by a one-off script and submitted to Testnet Horizon. The transaction is genuine and successful; the browser approval pop-up is the one part of the flow that is not represented by a real signed transaction in this repository.
 
@@ -245,10 +248,10 @@ All of the following are real Testnet transactions, confirmed on Horizon. The re
 
 | Step | What it did | Transaction |
 | --- | --- | --- |
-| 1 | Added AQUA, USDC and SAFE trustlines (3 operations) | [`91749dda…0c1f`](https://stellar.expert/explorer/testnet/tx/91749dda4f7cda684db2d6311bf23d530500e426988fd7cd5bf364b05eae0c1f) |
-| 2 | Issued 100 SAFE to the demo account so the SAFE trustline is funded | [`21659847…3abe`](https://stellar.expert/explorer/testnet/tx/21659847bf48e347730a8c921da8c34212c587ba3ffff3550048361d9a713abe) |
-| 3 | Placed an open sell offer (10 SAFE for XLM) | [`c6ac151c…df6c`](https://stellar.expert/explorer/testnet/tx/c6ac151c76086dc43fda966a7de25527312fd406b6e082f32359dcf8aa57df6c) |
-| 4 | Added two data entries (`SweepDemoTag`, `ProjectScope`) | [`457aa1b7…edea`](https://stellar.expert/explorer/testnet/tx/457aa1b72d29a31019a8f1f7a4f75eda96cd7022b3bedc54d149926cc36fedea) |
+| 1 | Added AQUA, USDC and SAFE trustlines (3 operations) | [`df2eb994…eff7`](https://stellar.expert/explorer/testnet/tx/df2eb994999e32e3008c3b2d4618a7af58862b23cb85678166a1b8087047eff7) |
+| 2 | Issued 100 SAFE to the demo account so the SAFE trustline is funded | [`311108e1…c26d`](https://stellar.expert/explorer/testnet/tx/311108e1826c26c82e25ca999ebd245a31e7b3eab880403820918de90b5ec26d) |
+| 3 | Placed an open sell offer (10 SAFE for XLM) | [`a7625944…097e`](https://stellar.expert/explorer/testnet/tx/a762594471f67a0cf9b1e9bf7cb04cb6b0a741b4bf2ab671e836f1ae036a097e) |
+| 4 | Added two data entries (`SweepDemoTag`, `ProjectScope`) | [`c327ecf3…ba95`](https://stellar.expert/explorer/testnet/tx/c327ecf39ada93cc00e078de464a6ed6b04025a82351d81f67d29ab30c53ba95) |
 
 The demo wallet's four setup transactions and the sweep are the only proofs claimed here. To produce your own, follow the walkthrough in section 9.
 
@@ -282,6 +285,7 @@ GEMINI_API_KEY="your-key-here"
 ```
 
 - **`GEMINI_API_KEY`** is only needed for Gemini's plain-English explanations. If it is missing, wrong or out of quota, the app still scans, reviews and sweeps normally and shows **rule-based** explanations instead.
+- On Vercel, add `GEMINI_API_KEY` under the project's Environment Variables. The key is read only by the server function in `api/classify-subentries.ts` (and by the local middleware in `server/gemini.ts`), never by browser code.
 - `APP_URL` in `.env.example` is an AI Studio hosting leftover and is not required locally.
 - `.env` is git-ignored. Never commit real keys. Restart the dev server after editing `.env`.
 
@@ -306,9 +310,9 @@ The demo wallet creates a brand-new Testnet account for you, so you never touch 
 
    > The page shows the new secret key once. It is a throwaway Testnet key, generated in your browser and never sent to a server. Do not screenshot it, share it, or use it on Mainnet — this README masks it on purpose.
 3. **Scan it.** Click **Scan this wallet**. The Scan tab opens with the public key already filled in — click **Scan wallet**. *(~0:45)*
-4. **Review.** You should see **6 items**, with **5 ticked** by default: the two empty trustlines, the open offer and the two data entries. The funded **SAFE** trustline is unticked and shows the non-zero balance warning. The reserve bar reads **Unlocks +2.50 XLM** and **Locked 1.50 XLM**. Untick one item and watch the unlock amount drop; tick it again. *(~1:00)*
-5. **Prepare the sweep.** Click **Sweep 5 items**. The review dialog shows 5 operations, "frees about 2.50 XLM", the XDR and the reminder about Varial. *(~1:20)*
-6. **Sign and submit.** Click **Sign in Varial** and approve in the extension pop-up (the extension must be set to Testnet). Sweep submits the transaction, shows `XLM recovered. Transaction hash: …` and rescans automatically. You should now see **1 item** (the funded SAFE trustline, kept), **Locked 1.50 XLM** (1.00 base + 0.50 for SAFE), **Spendable ≈ 9,998.50 XLM**, and no "Unlocks" line. *(~1:45)*
+4. **Review.** You should see **6 items**. By default Sweep ticks the eligible items whose explanation does *not* say "is unsure, check first". In the screenshot that is **4 ticked** (AQUA, the offer and the two data entries): Gemini marked the empty USDC trustline unsure, so it starts unticked, and SAFE is disabled because it holds 100 SAFE. The reserve bar reads **Locked 4.00 XLM**, **Spendable 9,996.00 XLM**, **Unlocks +2.00 XLM**. Tick the USDC trustline and watch Unlocks rise to +2.50; untick it again. Gemini's wording varies between runs, so USDC or a data entry may start ticked or unticked. *(~1:00)*
+5. **Prepare the sweep.** Click **Sweep 4 items** (the number matches whatever is ticked). The review dialog shows the operation count, the amount freed (for example 4 operations, "frees about 2.00 XLM"), the XDR and the reminder about Varial. *(~1:20)*
+6. **Sign and submit.** Click **Sign in Varial** and approve in the extension pop-up (the extension must be set to Testnet). Sweep submits the transaction, shows `XLM recovered. Transaction hash: …` and rescans automatically. In the proof run you would now see **2 items** (the funded SAFE trustline and the remaining empty USDC trustline), **Locked 2.00 XLM**, **Spendable ≈ 9,998.00 XLM**, and **Unlocks +0.50 XLM** if Gemini now suggests removing USDC. *(~1:45)*
 
    *No extension?* You can still do everything up to the dialog; the real proof in section 8 shows the result of a completed sweep. Scanning the public key from [section 8](#8-proof-on-testnet) will show the already-swept state.
 7. **Safety checks.** Open **Safety checks** and click **Run checks**. You should see **3 of 3 checks passed** with three short notes. *(~2:00)*
@@ -322,9 +326,9 @@ To try it on your own account, fund it on Testnet (Friendbot, or the demo wallet
 - **Testnet transactions only.** Mainnet works for scanning but Sweep will not build or sign a Mainnet sweep. Mainnet support would need an explicit risk and fee design.
 - **One wallet integration.** Connect and sign use Varial (formerly Freighter) through `@stellar/freighter-api` v6. That package prints a deprecation notice pointing to `@stellar/varial-sdk`. There is no WalletConnect, mobile-wallet or hardware-wallet support. If the extension is missing, **Connect wallet currently fails without a visible message** because the connection result is not inspected — a small bug to fix.
 - **What can be swept.** Only trustlines, open offers and data entries are built into operations. **Claimable balances are listed but not swept**: ticking one adds no operation. Signer entries are not scanned. Sponsored reserves and liquidity-pool-share reserves are not modelled specially — total reserve is always `(2 + subentry_count) × 0.50 XLM`, and each standard entry is shown as 0.50 XLM.
-- **Default selections are generous.** Every eligible trustline, offer and data entry is ticked at first, including data entries whose contents might still matter. The labels call every open offer a "Stale DEX Offer" without actually checking its age; the user should untick anything they are unsure about. Gemini may suggest `ASK_ME` for data entries, but the default selection still includes them.
+- **Default selections are AI-influenced.** Eligible trustlines, offers and data entries are ticked by default, **except** items the explanation marks `ASK_ME` ("is unsure, check first"), which start unticked. This applies to both Gemini and the rule-based fallback (the fallback marks data entries `ASK_ME`). Because Gemini's suggestions can vary between runs (in the proof run it was unsure about the USDC trustline on the first scan and suggested removing it on the re-scan), always read the notes before clicking Sweep. The labels also call every open offer a "Stale DEX Offer" without actually checking its age; untick anything you are unsure about, and you can tick an unsure item yourself if you have verified it.
 - **No transaction simulation.** Sweep only discovers a failing operation when the network rejects the submission; the error is shown in the UI. Fees are the base fee only (100 stroops per operation), with no fee bumping. Very large selections (above Stellar's 100-operations-per-transaction limit) are not split into multiple transactions.
-- **Gemini is optional and explanatory.** Its answers can be wrong or make no sense; they never change eligibility, amounts or operations. The `/api/classify-subentries` route runs inside the Vite middleware with no authentication or rate limiting — put it behind your own server before exposing it publicly, and do not ship the key in client code.
+- **Gemini is optional and explanatory.** Its answers can be wrong or make no sense; they never change eligibility, amounts or the operations built. They only shape the notes and whether an `ASK_ME` item starts unticked. The `/api/classify-subentries` route runs as a Vercel function in production and Vite middleware locally, with no authentication or rate limiting — add your own protection before exposing it widely, and never ship the key in client code.
 - **Safety checks are thin.** They are three in-app smoke checks, not a test suite. The zero-balance check passes a placeholder account key, so the "rejected" result can come from the account lookup failing rather than the eligibility guard; the secret check only looks at localStorage key names; the third check is a fixed assertion rather than a running test. There are no automated unit or end-to-end tests in the repository yet (only `npm run lint` and `npm run build`).
 - **Demo wallet quirks.** It needs Friendbot and a sequence of four transactions, so it can be slow or rate-limited. The generated secret key is displayed once in the page and is intended for Testnet only. The separate **Testnet/Mainnet** toggle does not automatically follow the extension's own network setting; make sure both are set to Testnet for the walkthrough.
 - **Single-user, stateless web app.** There is no account system, database, saved history or analytics. A page refresh forgets the scan.

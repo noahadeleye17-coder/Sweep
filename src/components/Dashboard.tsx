@@ -133,15 +133,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
       const result = await scanStellarAccount(targetKey, network);
       onSetPublicKey(targetKey);
 
+      const classifications = await classifySubentriesWithAI(result.items);
       const defaultSelected = new Set<string>();
       result.items.forEach(item => {
-        if (item.isEligible && (item.type === 'TRUSTLINE' || item.type === 'OFFER' || item.type === 'DATA_ENTRY')) {
-          defaultSelected.add(item.id);
-        }
+        if (!item.isEligible) return;
+        if (item.type !== 'TRUSTLINE' && item.type !== 'OFFER' && item.type !== 'DATA_ENTRY') return;
+        const classification = classifications.get(item.id);
+        if (classification?.recommendation === 'ASK_ME') return;
+        defaultSelected.add(item.id);
       });
       setSelectedItemIds(defaultSelected);
-
-      const classifications = await classifySubentriesWithAI(result.items);
       setAiClassifications(classifications);
       setScanResult(result);
     } catch (err: any) {

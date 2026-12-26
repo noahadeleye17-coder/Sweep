@@ -20,24 +20,21 @@ export const ReserveBar: React.FC<ReserveBarProps> = ({
 }) => {
   const balance = Number.isFinite(balanceXlm) ? Math.max(balanceXlm, 0) : 0;
   const lockedNow = Number.isFinite(lockedXlm) ? Math.max(lockedXlm, 0) : 0;
-  const unlocking = Math.min(
-    Math.max(Number.isFinite(unlockingXlm) ? unlockingXlm : 0, 0),
-    lockedNow
-  );
+  const unlocking = Math.max(Number.isFinite(unlockingXlm) ? unlockingXlm : 0, 0);
 
   const total = Math.max(balance, lockedNow, 0.0001);
-  const lockedAfter = Math.max(lockedNow - unlocking, 0);
+  const unlockingInBar = Math.min(unlocking, lockedNow);
+  const lockedRemaining = Math.max(lockedNow - unlockingInBar, 0);
   const spendableNow = Math.max(total - lockedNow, 0);
-  const spendableAfter = Math.max(total - lockedAfter, 0);
 
   const segments = [
-    { key: "locked", value: lockedAfter, className: "bg-ink" },
-    { key: "unlocking", value: unlocking, className: "bg-sky-light" },
+    { key: "locked", value: lockedRemaining, className: "bg-ink" },
+    { key: "unlocking", value: unlockingInBar, className: "bg-sky-light" },
     { key: "spendable", value: spendableNow, className: "bg-[#e3edf4]" },
   ].filter((segment) => segment.value > 0);
 
-  const ariaLabel = `Reserve bar: ${formatXlm(lockedAfter)} XLM locked, ${formatXlm(
-    spendableAfter
+  const ariaLabel = `Reserve bar: ${formatXlm(lockedNow)} XLM locked, ${formatXlm(
+    spendableNow
   )} XLM spendable${
     unlocking > 0 ? `, ${formatXlm(unlocking)} XLM unlocking with the current selection` : ""
   }.`;
@@ -60,7 +57,7 @@ export const ReserveBar: React.FC<ReserveBarProps> = ({
           <span>
             Locked{" "}
             <span className="font-medium text-ink tabular-nums">
-              {formatXlm(lockedAfter)} XLM
+              {formatXlm(lockedNow)} XLM
             </span>
           </span>
         </span>
@@ -73,7 +70,7 @@ export const ReserveBar: React.FC<ReserveBarProps> = ({
           <span>
             Spendable{" "}
             <span className="font-medium text-ink tabular-nums">
-              {formatXlm(spendableAfter)} XLM
+              {formatXlm(spendableNow)} XLM
             </span>
           </span>
         </span>

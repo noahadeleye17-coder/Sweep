@@ -7,7 +7,7 @@ import 'dotenv/config';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { GoogleGenAI } from '@google/genai';
 
-const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 interface ClassifyRequestBody {
   items?: unknown;
@@ -46,6 +46,60 @@ function parseClassificationArray(text: string): any[] {
   return parsed;
 }
 
+export interface GeminiClassification {
+  id: string;
+  recommendation: string;
+  confidence: number;
+  reason: string;
+}
+
+export function buildClassificationPrompt(items: unknown[]): string {
+  return `You are an expert Stellar blockchain assistant analyzing an account's subentries to help recover locked XLM reserves.
+Here is the list of items found:
+${JSON.stringify(items, null, 2)}
+
+For each item, provide a JSON array of objects with keys:
+- id: string
+- recommendation: "REMOVE" | "KEEP" | "ASK_ME"
+- confidence: number (0-100)
+- reason: plain English explanation for why to remove or keep.
+
+Respond ONLY with valid JSON array.`;
+}
+
+export async function classifySubentries(items: unknown[], apiKey: string): Promise<GeminiClassification[]> {
+  const ai = new GoogleGenAI({ apiKey });
+  const response = await ai.models.generateContent({
+    model: `models/${GEMINI_MODEL}`,
+    contents: buildClassificationPrompt(items),
+  });
+
+  const parsed = parseClassificationArray(response.text || '');
+  const classifications = parsed
+    .filter((entry) => entry && typeof entry.id === 'string' && typeof entry.recommendation === 'string')
+    .map((entry) => ({
+      id: entry.id as string,
+      recommendation: entry.recommendation as string,
+      confidence: typeof entry.confidence === 'number' ? entry.confidence : 80,
+      reason: typeof entry.reason === 'string' && entry.reason.trim() ? entry.reason.trim() : 'Analyzed by Gemini.',
+    }));
+
+  if (classifications.length === 0) {
+    throw new Error('Gemini returned no valid classifications.');
+  }
+
+  return classifications;
+}
+
+export function logGeminiFailure(err: any) {
+  // Never log the API key, request body, or raw provider error payloads.
+  console.error('[Gemini API] classification failed:', {
+    status: err?.status,
+    code: err?.code,
+    name: err?.name || 'Error',
+  });
+}
+
 export async function geminiApiMiddleware(req: IncomingMessage, res: ServerResponse, next: () => void) {
   const url = req.url || '';
   if (!url.startsWith('/api/classify-subentries')) {
@@ -74,47 +128,10 @@ export async function geminiApiMiddleware(req: IncomingMessage, res: ServerRespo
       return;
     }
 
-    const prompt = `You are an expert Stellar blockchain assistant analyzing an account's subentries to help recover locked XLM reserves.
-Here is the list of items found:
-${JSON.stringify(items, null, 2)}
-
-For each item, provide a JSON array of objects with keys:
-- id: string
-- recommendation: "REMOVE" | "KEEP" | "ASK_ME"
-- confidence: number (0-100)
-- reason: plain English explanation for why to remove or keep.
-
-Respond ONLY with valid JSON array.`;
-
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: `models/${GEMINI_MODEL}`,
-      contents: prompt,
-    });
-
-    const parsed = parseClassificationArray(response.text || '');
-    const classifications = parsed
-      .filter((entry) => entry && typeof entry.id === 'string' && typeof entry.recommendation === 'string')
-      .map((entry) => ({
-        id: entry.id,
-        recommendation: entry.recommendation,
-        confidence: typeof entry.confidence === 'number' ? entry.confidence : 80,
-        reason: typeof entry.reason === 'string' && entry.reason.trim() ? entry.reason.trim() : 'Analyzed by Gemini.',
-      }));
-
-    if (classifications.length === 0) {
-      sendJson(res, 502, { error: 'Gemini returned no valid classifications.' });
-      return;
-    }
-
+    const classifications = await classifySubentries(items, apiKey);
     sendJson(res, 200, { source: 'GEMINI', model: GEMINI_MODEL, classifications });
   } catch (err: any) {
-    // Never log the API key, request body, or raw provider error payloads.
-    console.error('[Gemini API] classification failed:', {
-      status: err?.status,
-      code: err?.code,
-      name: err?.name || 'Error',
-    });
+    logGeminiFailure(err);
     sendJson(res, 502, {
       error: 'Gemini classification failed.',
       detail: err?.status ? `HTTP ${err.status}` : 'Server request failed.',
