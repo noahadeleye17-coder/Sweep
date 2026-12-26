@@ -137,10 +137,10 @@ After the sweep confirmed and the account was scanned again:
 The Gemini integration lives in `src/lib/aiAgent.ts` (browser side) and `server/gemini.ts` (server side).
 
 - After a scan, the browser sends each item's **id, type, title, subtitle, XLM amount and eligibility flag** to `POST /api/classify-subentries`. No public key, no secret key, no seed phrase and no full transaction leaves the browser.
-- The route is served locally by a Vite middleware in `server/gemini.ts` (wired into both `npm run dev` and `npm run preview`) and on Vercel by the serverless function in `api/classify-subentries.ts`. Both call the same `classifySubentries()` function in `server/gemini.ts`. It calls the Google GenAI SDK with the model `gemini-3.5-flash-lite` and asks for a plain-English `REMOVE`, `KEEP` or `ASK_ME` recommendation, a confidence number, and a short reason for each item.
+- The route is served locally by a Vite middleware wrapper in `server/gemini.ts` (wired into both `npm run dev` and `npm run preview`) and on Vercel by the self-contained serverless function in `api/classify-subentries.ts`. Both run the same `classifySubentries()` code and `POST /api/classify-subentries` handler in `api/classify-subentries.ts`. It calls the Google GenAI SDK with the model `gemini-3.5-flash-lite` and asks for a plain-English `REMOVE`, `KEEP` or `ASK_ME` recommendation, a confidence number, and a short reason for each item.
 - The reply is validated and attached to each item as a label and a sentence. **It cannot change what Sweep does.** Which items are eligible, how much each holds, which operations are built, and the transaction XDR are all decided in ordinary code in `src/lib/stellar.ts`. An ineligible item has its checkbox disabled and `buildSweepXdr()` throws if it is ever handed one anyway.
 - **Fallback.** If `GEMINI_API_KEY` is missing, Gemini is unreachable, or its answer cannot be parsed, the app uses a built-in rule-based classifier and labels the note "Rule-based check" with the reason for the fallback. The scan and sweep flow still works without Gemini.
-- The Gemini API key stays on the server: only `server/gemini.ts` and `api/classify-subentries.ts` read `process.env.GEMINI_API_KEY`, and the browser never receives it. Error logging in `server/gemini.ts` records only sanitised fields (status, code, name), never the key, request body or raw provider payload.
+- The Gemini API key stays on the server: only `api/classify-subentries.ts` and `server/gemini.ts` run on the server and read `process.env.GEMINI_API_KEY`; the browser never receives it. Error logging records only sanitised fields (status, code, name), never the key, request body or raw provider payload.
 
 **Plain-English glossary:** a *trustline* is an account's permission to hold a particular token; *reserve* is XLM the network requires an account to keep; *Horizon* is Stellar's API server; *XDR* is the encoded transaction envelope; *stroop* is one ten-millionth of an XLM; *atomic* means all operations in a transaction succeed or none do.
 
@@ -219,8 +219,8 @@ flowchart LR
 - `src/lib/wallet.ts` — Varial (formerly Freighter) connection and signing calls.
 - `src/lib/testWallet.ts` — creates the Testnet demo account through Friendbot and Horizon.
 - `src/lib/safetyTests.ts` — the three in-app checks.
-- `server/gemini.ts` — the shared Gemini classification logic plus the Vite middleware used by `npm run dev` and `npm run preview`.
-- `api/classify-subentries.ts` — the Vercel serverless function that serves the same `POST /api/classify-subentries` route in production.
+- `server/gemini.ts` — the local Vite middleware wrapper used by `npm run dev` and `npm run preview`.
+- `api/classify-subentries.ts` — the self-contained handler and Vercel serverless function for `POST /api/classify-subentries`.
 - `docs/screenshots/` — every image in this README.
 
 ## 8. Proof on Testnet
@@ -285,7 +285,7 @@ GEMINI_API_KEY="your-key-here"
 ```
 
 - **`GEMINI_API_KEY`** is only needed for Gemini's plain-English explanations. If it is missing, wrong or out of quota, the app still scans, reviews and sweeps normally and shows **rule-based** explanations instead.
-- On Vercel, add `GEMINI_API_KEY` under the project's Environment Variables. The key is read only by the server function in `api/classify-subentries.ts` (and by the local middleware in `server/gemini.ts`), never by browser code.
+- On Vercel, add `GEMINI_API_KEY` under the project's Environment Variables. The key is read only on the server in `api/classify-subentries.ts`, never by browser code.
 - `APP_URL` in `.env.example` is an AI Studio hosting leftover and is not required locally.
 - `.env` is git-ignored. Never commit real keys. Restart the dev server after editing `.env`.
 
