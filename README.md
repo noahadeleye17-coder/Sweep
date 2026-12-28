@@ -7,7 +7,6 @@
 **Sweep finds empty trustlines, open offers and data entries that lock XLM on your Stellar account, then helps you clear them in one signed transaction — while funded entries and your secret key stay safe.**
 
 - **Live demo:** https://sweep-silk.vercel.app
-- **Demo video:** coming soon
 
 ![Sweep scan results for a real Testnet demo wallet: 6 items, 4 ticked for 2.00 XLM, funded SAFE trustline kept, USDC trustline left unticked because Gemini is unsure](docs/screenshots/review.png)
 
@@ -310,9 +309,8 @@ To try it on your own account, fund it on Testnet (Friendbot, or the demo wallet
 
 ### What's next
 
-1. **A recorded walkthrough** (demo video coming soon), including the extension approval in the video.
-2. **A clearer transaction review:** decode the XDR into a human-readable list of operations in the dialog, and run a simulation or dry-run before asking for a signature.
-3. **More complete coverage:** support claimable balances (claim and remove), signer entries, sponsored reserves and liquidity-pool shares, plus an age/staleness check for offers and explicit warnings before clearing data entries.
-4. **Better wallet handling:** move to `@stellar/varial-sdk`, surface clear connect/sign errors, and support mobile and hardware wallets.
-5. **Real automated tests and CI:** unit tests for reserve math, the eligibility guard and the XDR builder; component tests for selection logic; mocked-Horizon end-to-end tests; and a scripted Testnet smoke test like the proof in section 8.
-6. **Mainnet readiness (later):** explicit opt-in, fee handling, batch splitting above 100 operations, and a review flow appropriate for real funds.
+1. **A clearer transaction review:** decode the XDR into a human-readable list of operations in the dialog, and run a simulation or dry-run before asking for a signature.
+2. **More complete coverage:** support claimable balances (claim and remove), signer entries, sponsored reserves and liquidity-pool shares, plus an age/staleness check for offers and explicit warnings before clearing data entries.
+3. **Better wallet handling:** move to `@stellar/varial-sdk`, surface clear connect/sign errors, and support mobile and hardware wallets.
+4. **Real automated tests and CI:** unit tests for reserve math, the eligibility guard and the XDR builder; component tests for selection logic; mocked-Horizon end-to-end tests; and a scripted Testnet smoke test like the proof in section 8.
+5. **Mainnet readiness (later):** explicit opt-in, fee handling, batch splitting above 100 operations, and a review flow appropriate for real funds.
