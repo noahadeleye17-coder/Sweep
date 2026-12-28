@@ -6,8 +6,8 @@
 
 **Sweep finds empty trustlines, open offers and data entries that lock XLM on your Stellar account, then helps you clear them in one signed transaction — while funded entries and your secret key stay safe.**
 
-- **Live demo:** **TODO** — not deployed yet. Add the hosted URL here once it exists.
-- **Demo video:** **TODO** — not recorded yet. Add the video link here once it is uploaded.
+- **Live demo:** https://sweep-silk.vercel.app
+- **Demo video:** coming soon
 
 ![Sweep scan results for a real Testnet demo wallet: 6 items, 4 ticked for 2.00 XLM, funded SAFE trustline kept, USDC trustline left unticked because Gemini is unsure](docs/screenshots/review.png)
 
@@ -128,7 +128,7 @@ After the sweep confirmed and the account was scanned again:
   - **Trustline** → `changeTrust` with limit `0`.
   - **Offer** → `manageSellOffer` with amount `0` and the offer's ID (cancel).
   - **Data entry** → `manageData` with value `null` (delete).
-- **One atomic transaction.** All selected operations are in the same Stellar transaction. Stellar applies every operation or none of them: if one fails, the whole batch fails and the reserves stay where they are. The fee is set to the base fee of 100 stroops per operation (400 stroops for the four-operation proof transaction). The transaction times out after 30 seconds.
+- **One atomic transaction.** All selected operations are in the same Stellar transaction. Stellar applies every operation or none of them: if one fails, the whole batch fails and the reserves stay where they are. The fee is set to the base fee of 100 stroops per operation (500 stroops for the five-operation proof transaction). The transaction times out after 30 seconds.
 - **Wallet signing.** `src/lib/wallet.ts` wraps `@stellar/freighter-api` (v6) to connect to Varial (formerly Freighter), read the public key, and call `signTransaction(xdr, { networkPassphrase })`. Sweep never sees the secret key; the extension signs inside its own sandbox. After signing, the app submits the signed envelope to Horizon and re-scans the account.
 - **Mainnet is read-only.** Scanning Mainnet is allowed; preparing a sweep on Mainnet is blocked in the interface with a message to switch to Testnet. Mainnet signing is not offered.
 
@@ -225,35 +225,10 @@ flowchart LR
 
 ## 8. Proof on Testnet
 
-All of the following are real Testnet transactions, confirmed on Horizon. The review, sign, before and after screenshots above are from this same demo account.
-
-**Demo account:** [`GD24G23GQ3FC5JYSHIRBSID4JD6NH5V6JR6VIOT7HQSOHO3LNJXBG2ES`](https://stellar.expert/explorer/testnet/account/GD24G23GQ3FC5JYSHIRBSID4JD6NH5V6JR6VIOT7HQSOHO3LNJXBG2ES) (generated fresh for this run; its secret key was kept only in a temporary local file outside the repository and is not published).
-
-**The sweep transaction:** [`c42f86ea2317578fb3488277263b1c3fa11ced25c3c830469f80cdde1520817c`](https://stellar.expert/explorer/testnet/tx/c42f86ea2317578fb3488277263b1c3fa11ced25c3c830469f80cdde1520817c)
-
-| Field | Value |
-| --- | --- |
-| Status | Successful (`successful: true`) |
-| Ledger | `6460349` |
-| Created | 2026-12-26T22:50:05Z |
-| Fee charged | 400 stroops (4 operations × 100 stroops) |
-| Operations | 1 × `change_trust` (empty AQUA trustline), 1 × `manage_sell_offer` (cancel open offer), 2 × `manage_data` (delete `ProjectScope` and `SweepDemoTag`) |
-| Account after | `subentry_count` 2 (funded SAFE trustline and empty USDC trustline remain), balance 9,999.99990 XLM |
-
-The four operations are exactly the four items ticked by default on the first scan (AQUA, the offer and the two data entries). The funded SAFE trustline was ineligible, and the empty USDC trustline was left unticked because Gemini marked it `ASK_ME` ("is unsure, check first").
-
-**How this transaction was signed (full disclosure):** in the normal app, Sweep hands the XDR to Varial (formerly Freighter) and the extension asks you to approve. No extension was available in the automated test browser used for this proof, so the transaction built by Sweep's own `buildSweepXdr()` was signed with the demo wallet's Testnet key by a one-off script and submitted to Testnet Horizon. The transaction is genuine and successful; the browser approval pop-up is the one part of the flow that is not represented by a real signed transaction in this repository.
-
-**Setup transactions for the same demo wallet** (made by `testWallet.ts` when the account was created):
-
-| Step | What it did | Transaction |
-| --- | --- | --- |
-| 1 | Added AQUA, USDC and SAFE trustlines (3 operations) | [`df2eb994…eff7`](https://stellar.expert/explorer/testnet/tx/df2eb994999e32e3008c3b2d4618a7af58862b23cb85678166a1b8087047eff7) |
-| 2 | Issued 100 SAFE to the demo account so the SAFE trustline is funded | [`311108e1…c26d`](https://stellar.expert/explorer/testnet/tx/311108e1826c26c82e25ca999ebd245a31e7b3eab880403820918de90b5ec26d) |
-| 3 | Placed an open sell offer (10 SAFE for XLM) | [`a7625944…097e`](https://stellar.expert/explorer/testnet/tx/a762594471f67a0cf9b1e9bf7cb04cb6b0a741b4bf2ab671e836f1ae036a097e) |
-| 4 | Added two data entries (`SweepDemoTag`, `ProjectScope`) | [`c327ecf3…ba95`](https://stellar.expert/explorer/testnet/tx/c327ecf39ada93cc00e078de464a6ed6b04025a82351d81f67d29ab30c53ba95) |
-
-The demo wallet's four setup transactions and the sweep are the only proofs claimed here. To produce your own, follow the walkthrough in section 9.
+- **Live demo:** https://sweep-silk.vercel.app
+- **Transaction hash:** `9140d84befa7b739c51f5e200d5a9137f6fec006a5eb5ad375123ce100e94640`
+- **Explorer link:** https://stellar.expert/explorer/testnet/tx/9140d84befa7b739c51f5e200d5a9137f6fec006a5eb5ad375123ce100e94640
+- **What it did:** Removed 2 empty trustlines (AQUA, USDC), cancelled 1 offer and deleted 2 data entries in one transaction, freeing 2.50 XLM. The SAFE trustline was kept because it still holds tokens.
 
 ## 9. Run it locally
 
@@ -314,7 +289,7 @@ The demo wallet creates a brand-new Testnet account for you, so you never touch 
 5. **Prepare the sweep.** Click **Sweep 3 items** (the number matches whatever is ticked). The review dialog shows the operation count, the amount freed (for example 3 operations, "frees about 1.50 XLM"), the XDR and the reminder about Varial. *(~1:20)*
 6. **Sign and submit.** Click **Sign in Varial** and approve in the extension pop-up (the extension must be set to Testnet). Sweep submits the transaction, shows `XLM recovered. Transaction hash: …` and rescans automatically. After sweeping the 3 default-ticked items you would now see **3 items** (the funded SAFE trustline and the two data entries), **Locked 2.50 XLM**, **Spendable ≈ 9,997.50 XLM**, and **Unlocks +0.00 XLM** because the remaining data entries start unticked; tick them to free +1.00 XLM. *(~1:45)*
 
-   *No extension?* You can still do everything up to the dialog; the real proof in section 8 shows the result of a completed sweep. Scanning the public key from [section 8](#8-proof-on-testnet) will show the already-swept state.
+   *No extension?* You can still do everything up to the dialog; the real proof in section 8 shows the result of a completed sweep. Scanning a previously swept public key will show the already-swept state.
 7. **Safety checks.** Open **Safety checks** and click **Run checks**. You should see **3 of 3 checks passed** with three short notes. *(~2:00)*
 
 To try it on your own account, fund it on Testnet (Friendbot, or the demo wallet) and switch the network pill only to **Mainnet** if you want a read-only scan. Sweeping on Mainnet is disabled.
@@ -335,7 +310,7 @@ To try it on your own account, fund it on Testnet (Friendbot, or the demo wallet
 
 ### What's next
 
-1. **A hosted live demo and a recorded walkthrough** (filling the two TODO links at the top), including the extension approval in the video.
+1. **A recorded walkthrough** (demo video coming soon), including the extension approval in the video.
 2. **A clearer transaction review:** decode the XDR into a human-readable list of operations in the dialog, and run a simulation or dry-run before asking for a signature.
 3. **More complete coverage:** support claimable balances (claim and remove), signer entries, sponsored reserves and liquidity-pool shares, plus an age/staleness check for offers and explicit warnings before clearing data entries.
 4. **Better wallet handling:** move to `@stellar/varial-sdk`, surface clear connect/sign errors, and support mobile and hardware wallets.
