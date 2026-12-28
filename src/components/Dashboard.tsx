@@ -190,7 +190,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
     setErrorMsg(null);
 
     try {
-      const signedXdr = await signWithFreighter(txXdr, network);
+      const signedXdr = await signWithFreighter(txXdr, network, scanResult.publicKey);
       const server = new (await import('@stellar/stellar-sdk')).Horizon.Server(
         network === 'TESTNET' ? 'https://horizon-testnet.stellar.org' : 'https://horizon.stellar.org'
       );
@@ -202,7 +202,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
       setTxXdr(null);
       await handleScan();
     } catch (err: any) {
-      setErrorMsg(friendlyWalletMessage(err.message || 'Transaction submission failed.'));
+      const message =
+        typeof err?.message === 'string' && err.message.trim()
+          ? err.message
+          : typeof err === 'string' && err.trim()
+            ? err
+            : 'Transaction submission failed.';
+      setErrorMsg(friendlyWalletMessage(message));
     } finally {
       setSigning(false);
     }
