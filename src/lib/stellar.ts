@@ -32,7 +32,10 @@ export interface AccountScanResult {
   publicKey: string;
   nativeBalance: string;
   subentryCount: number;
-  reserveXlm: number; // (2 + subentryCount) * 0.5
+  numSponsoring: number;
+  numSponsored: number;
+  sellingLiabilities: number;
+  reserveXlm: number; // (2 + subentry_count + num_sponsoring - num_sponsored) * 0.5
   totalLockedBySubentries: number;
   items: SweepItem[];
   claimableBalancesCount: number;
@@ -54,10 +57,14 @@ export async function scanStellarAccount(publicKey: string, network: 'TESTNET' |
     const account = await server.loadAccount(publicKey);
     const nativeBalanceObj = account.balances.find((b: any) => b.asset_type === 'native');
     const nativeBalance = nativeBalanceObj ? nativeBalanceObj.balance : '0';
+    const sellingLiabilities = parseFloat((nativeBalanceObj as any)?.selling_liabilities || '0') || 0;
     const subentryCount = account.subentry_count || 0;
-    
-    // Stellar reserve rules: 1 XLM (2 base reserves) base minimum + 0.5 XLM per subentry
-    const reserveXlm = (2 + subentryCount) * 0.5;
+    const numSponsoring = (account as any).num_sponsoring || 0;
+    const numSponsored = (account as any).num_sponsored || 0;
+
+    // Stellar reserve rules: 1 XLM (2 base reserves) base minimum + 0.5 XLM per subentry,
+    // plus 0.5 XLM for each sponsored entry minus 0.5 XLM for each entry sponsored by another account
+    const reserveXlm = (2 + subentryCount + numSponsoring - numSponsored) * 0.5;
     const totalLockedBySubentries = subentryCount * 0.5;
 
     const items: SweepItem[] = [];
@@ -164,6 +171,9 @@ export async function scanStellarAccount(publicKey: string, network: 'TESTNET' |
       publicKey,
       nativeBalance,
       subentryCount,
+      numSponsoring,
+      numSponsored,
+      sellingLiabilities,
       reserveXlm,
       totalLockedBySubentries,
       items,

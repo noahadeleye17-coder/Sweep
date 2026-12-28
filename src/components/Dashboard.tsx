@@ -137,9 +137,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
       const defaultSelected = new Set<string>();
       result.items.forEach(item => {
         if (!item.isEligible) return;
-        if (item.type !== 'TRUSTLINE' && item.type !== 'OFFER' && item.type !== 'DATA_ENTRY') return;
-        const classification = classifications.get(item.id);
-        if (classification?.recommendation === 'ASK_ME') return;
+        if (item.type !== 'TRUSTLINE' && item.type !== 'OFFER') return;
         defaultSelected.add(item.id);
       });
       setSelectedItemIds(defaultSelected);
@@ -212,8 +210,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
 
   const totalRecoverableXlm = scanResult
     ? scanResult.items
-        .filter(i => selectedItemIds.has(i.id))
+        .filter(
+          i =>
+            i.isEligible &&
+            selectedItemIds.has(i.id) &&
+            (i.type === 'TRUSTLINE' || i.type === 'OFFER' || i.type === 'DATA_ENTRY')
+        )
         .reduce((acc, i) => acc + i.xlmLocked, 0)
+    : 0;
+
+  const spendableXlm = scanResult
+    ? Math.max(
+        parseFloat(scanResult.nativeBalance) - scanResult.reserveXlm - scanResult.sellingLiabilities,
+        0
+      )
     : 0;
 
   const errorBlock = errorMsg ? (
@@ -442,6 +452,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ network, publicKey, onSetP
                 <ReserveBar
                   balanceXlm={parseFloat(scanResult.nativeBalance)}
                   lockedXlm={scanResult.reserveXlm}
+                  spendableXlm={spendableXlm}
                   unlockingXlm={totalRecoverableXlm}
                   note={
                     network === 'MAINNET'

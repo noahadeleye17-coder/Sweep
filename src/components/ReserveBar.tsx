@@ -4,6 +4,7 @@ import { formatXlm } from "../lib/format";
 interface ReserveBarProps {
   balanceXlm: number;
   lockedXlm: number;
+  spendableXlm?: number;
   unlockingXlm?: number;
   label?: string;
   note?: string;
@@ -13,6 +14,7 @@ interface ReserveBarProps {
 export const ReserveBar: React.FC<ReserveBarProps> = ({
   balanceXlm,
   lockedXlm,
+  spendableXlm,
   unlockingXlm = 0,
   label = "Reserve",
   note,
@@ -25,7 +27,10 @@ export const ReserveBar: React.FC<ReserveBarProps> = ({
   const total = Math.max(balance, lockedNow, 0.0001);
   const unlockingInBar = Math.min(unlocking, lockedNow);
   const lockedRemaining = Math.max(lockedNow - unlockingInBar, 0);
-  const spendableNow = Math.max(total - lockedNow, 0);
+  const spendableNow =
+    spendableXlm !== undefined && Number.isFinite(spendableXlm)
+      ? Math.max(spendableXlm, 0)
+      : Math.max(total - lockedNow, 0);
 
   const segments = [
     { key: "locked", value: lockedRemaining, className: "bg-ink" },
